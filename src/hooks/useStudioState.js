@@ -15,7 +15,7 @@ export function useStudioState(initialLessonId) {
 
   const [tab, setTab] = useState('learn');
   const [toolSubTab, setToolSubTab] = useState('estimator');
-  const [mockCaseId, setMockCaseId] = useState('url-shortener');
+  const [mockCaseId, setMockCaseId] = useState('flash-sale-engine');
   const [trackId, setTrackId] = useState('all');
   const [lessonId, setLessonId] = useState(startLesson.id);
   const [stepIndex, setStepIndex] = useState(initialLessonId ? 0 : 1);

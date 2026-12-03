@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 const PRESETS = [
-  { name: 'URL Shortener', dau: 10, reqsPerUser: 10, readPct: 99, payloadKb: 0.5, years: 5, replicas: 3, peakMult: 3 },
-  { name: 'Twitter / News Feed', dau: 200, reqsPerUser: 40, readPct: 95, payloadKb: 2, years: 5, replicas: 3, peakMult: 3 },
-  { name: 'WhatsApp Chat', dau: 100, reqsPerUser: 50, readPct: 50, payloadKb: 1, years: 5, replicas: 3, peakMult: 4 },
-  { name: 'Uber Dispatch', dau: 20, reqsPerUser: 120, readPct: 30, payloadKb: 0.3, years: 3, replicas: 3, peakMult: 5 },
-  { name: 'YouTube Video', dau: 500, reqsPerUser: 15, readPct: 99, payloadKb: 5000, years: 5, replicas: 3, peakMult: 3 },
+  { name: 'Flash-Sale Spike', dau: 20, reqsPerUser: 30, readPct: 90, payloadKb: 1.5, years: 3, replicas: 3, peakMult: 10 },
+  { name: 'Fraud Pipeline', dau: 50, reqsPerUser: 25, readPct: 20, payloadKb: 2, years: 5, replicas: 3, peakMult: 4 },
+  { name: 'LLM API Gateway', dau: 10, reqsPerUser: 40, readPct: 30, payloadKb: 12, years: 2, replicas: 3, peakMult: 4 },
+  { name: 'Metrics Ingestion', dau: 100, reqsPerUser: 150, readPct: 10, payloadKb: 0.5, years: 2, replicas: 3, peakMult: 3 },
+  { name: 'Collab CRDT Sync', dau: 30, reqsPerUser: 120, readPct: 50, payloadKb: 0.3, years: 5, replicas: 3, peakMult: 5 },
 ];
 
 function formatNum(n) {

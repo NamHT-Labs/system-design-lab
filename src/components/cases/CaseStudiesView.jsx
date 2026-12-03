@@ -22,10 +22,10 @@ export default function CaseStudiesView({ dark, onStartMock }) {
     <div className="lesson-flow">
       <header className="lesson-head" style={{ marginBottom: 0 }}>
         <div>
-          <div className="lesson-head__crumb">Real-World Architecture · 6 Classic System Design Problems</div>
-          <h1 className="lesson-head__title">System Design Case Studies</h1>
+          <div className="lesson-head__crumb">Production Architecture · 6 Real-World Engineering Case Studies</div>
+          <h1 className="lesson-head__title">Real-World System Design Case Studies</h1>
           <p className="lesson-head__sub">
-            Apply the 20 modules to real production systems: requirements, capacity math, interactive isometric diagrams, and key trade-offs.
+            Modern production architectures engineers actually build and scale: flash-sale engines, real-time fraud pipelines, LLM gateways, job orchestrators, OLAP analytics, and CRDT sync.
           </p>
         </div>
         <button className="btn-pop btn-pop--primary" style={{ height: 36, padding: '0 15px' }} onClick={() => onStartMock(study.id)}>

@@ -6,7 +6,7 @@ An interactive **System Design** learning platform by **[Code to Scale](https://
 
 - **20 Modules · 159 Visual Lessons** with step-by-step 2.5D isometric diagrams, Deep Dive explanations, trade-offs, quizzes, and SEO-friendly static routes (`/learn/[slug]/`).
 - **Curated Study Tracks**: `All (159)`, `7-Day Interview (25)`, `Backend Core`, and `Distributed & Scale`.
-- **6 Real-World Case Studies**: URL Shortener, Global Chat System, Social News Feed, Ride-Hailing, Video Streaming Platform, and Payment & Checkout System.
+- **6 Real-World Production Case Studies**: Flash-Sale Inventory & Checkout Engine, Real-Time Fraud Detection Pipeline, Enterprise LLM API Gateway, Distributed Job Orchestrator, Multi-Tenant Real-Time Analytics Engine, and Real-Time Collaborative CRDT Sync Engine.
 - **Interview Tools Hub**: Live Capacity Estimator (QPS, Peak QPS, Storage, Bandwidth, Cache RAM), 45-minute Mock Interview Simulator with 4-phase timer + whiteboard scratchpad + self-grading rubric, and Architecture Cheatsheets.
 - **Context-Aware 3D System Design Lab**: Interactive simulation of Load Balancer failover, Redis cache hit/miss, Idempotency-Key retries, and Transactional Outbox.
 - **Progress Backup & Restore**: Export/import learning progress as JSON directly from the sidebar.
