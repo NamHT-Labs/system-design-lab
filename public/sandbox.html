@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code to Scale — 3D System Design Lab</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./lab/style.css">
+  <script type="module" src="./lab/app.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <b class="logo">⬡</b>
+      <div>
+        <strong>Code to Scale Lab</strong>
+        <small>Interactive Architecture Simulator</small>
+      </div>
+    </div>
+    <button id="reset">Reset Topology</button>
+  </header>
+  <main>
+    <section class="workspace">
+      <div class="toolbar">
+        <div>
+          <h1>Order Flow Architecture</h1>
+          <p>Drag nodes to arrange. Click any node to inspect its role or simulate failure.</p>
+        </div>
+        <div class="controls">
+          <button id="link" aria-pressed="false">Connect Nodes</button>
+          <button id="rotate">Rotate View</button>
+          <button id="view" aria-pressed="true">3D</button>
+        </div>
+      </div>
+      <div id="stage" aria-label="Architecture diagram">
+        <div id="world">
+          <svg id="wires" width="960" height="620" aria-hidden="true">
+            <defs>
+              <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
+                <path d="M0 0L8 4L0 8Z" fill="#73939a"/>
+              </marker>
+            </defs>
+            <g id="edges"></g>
+            <circle id="packet" r="8" visibility="hidden"/>
+          </svg>
+          <div id="nodes"></div>
+        </div>
+        <div id="hint" role="status">Ready to run simulation</div>
+      </div>
+      <div class="shelf">
+        <label for="component">Component</label>
+        <select id="component" name="component"></select>
+        <button id="add">Add to Canvas</button>
+        <small>Drag "Add to Canvas" onto the stage or click to add.</small>
+      </div>
+    </section>
+    <aside>
+      <section class="panel">
+        <h2>Request Simulation</h2>
+        <label for="scenario">Scenario</label>
+        <select id="scenario" name="scenario">
+          <option value="read">GET · View Product</option>
+          <option value="order">POST · Place Order</option>
+          <option value="retry">POST · Timeout &amp; Retry</option>
+        </select>
+        <div class="actions">
+          <button class="primary" id="run">Run Simulation</button>
+          <button id="step">Step</button>
+          <button id="clear">Stop / Clear</button>
+        </div>
+        <div id="summary" role="status">No request run yet</div>
+      </section>
+      <section class="panel">
+        <h2 id="nodeTitle">Component Inspector</h2>
+        <div id="inspector"></div>
+      </section>
+      <section class="panel trace">
+        <h2>Request Trace Log</h2>
+        <ol id="log" aria-live="polite"></ol>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
