@@ -9,7 +9,7 @@ export const foundationsLessons = [
     subtitle: 'Master System Design through reusable patterns and trade-offs instead of rote memorization.',
     duration: '6 min',
     difficulty: 'Beginner',
-    tags: ['welcome', 'intro', 'algomaster'],
+    tags: ['welcome', 'intro', 'code-to-scale'],
     learnGoals: [
       'Understand why System Design is a discipline of engineering trade-offs',
       'Identify bottlenecks before introducing caches, queues, or sharding',
@@ -82,7 +82,7 @@ export const foundationsLessons = [
     id: 'course-roadmap',
     moduleIndex: 0,
     title: 'Course Roadmap',
-    subtitle: 'How the 20 AlgoMaster modules build progressively from networking to distributed systems.',
+    subtitle: 'How the 20 Code to Scale modules build progressively from networking to distributed systems.',
     duration: '5 min',
     difficulty: 'Beginner',
     tags: ['roadmap', 'curriculum'],

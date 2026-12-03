@@ -39,7 +39,7 @@ export default function PracticeView({
           </div>
           <h1 className="lesson-head__title">{lesson.title}</h1>
           <p className="lesson-head__sub">
-            Test your understanding of core AlgoMaster concepts and draft your architecture trade-offs.
+            Test your understanding of core System Design concepts and draft your architecture trade-offs.
           </p>
         </div>
         <div className="tags">

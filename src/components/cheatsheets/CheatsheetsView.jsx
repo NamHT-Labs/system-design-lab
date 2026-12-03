@@ -10,10 +10,10 @@ export default function CheatsheetsView({ modules, lessons, onSelectLesson }) {
     <div className="subview">
       <div className="lesson-head" style={{ marginBottom: 0 }}>
         <div>
-          <div className="lesson-head__crumb">AlgoMaster · Quick Reference</div>
+          <div className="lesson-head__crumb">Code to Scale · Quick Reference</div>
           <h1 className="lesson-head__title">System Design Cheatsheets</h1>
           <p className="lesson-head__sub">
-            Architecture trade-off matrices, latency numbers every engineer should know, and an index of all 20 AlgoMaster modules.
+            Architecture trade-off matrices, latency numbers every engineer should know, and an index of all 20 Code to Scale modules.
           </p>
         </div>
         <div className="tags">
@@ -33,7 +33,7 @@ export default function CheatsheetsView({ modules, lessons, onSelectLesson }) {
             className={`tag ${filter === 'modules' ? 'tag--mint' : 'tag--sand'}`}
             onClick={() => setFilter('modules')}
           >
-            20 AlgoMaster Modules
+            20 Course Modules
           </button>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function CheatsheetsView({ modules, lessons, onSelectLesson }) {
       {(filter === 'all' || filter === 'modules') && (
         <section>
           <div className="eyebrow" style={{ marginBottom: 10 }}>
-            Quick Summary of All 20 AlgoMaster Modules
+            Quick Summary of All 20 Code to Scale Modules
           </div>
           <div className="cheat-grid">
             {modules.map((mod, mIdx) => {

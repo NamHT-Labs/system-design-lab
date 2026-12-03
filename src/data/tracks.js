@@ -6,7 +6,7 @@ export const STUDY_TRACKS = [
   {
     id: 'all',
     label: 'All (159)',
-    description: 'Complete 20-module AlgoMaster curriculum',
+    description: 'Complete 20-module Code to Scale curriculum',
     lessonIds: null, // null means all lessons
   },
   {

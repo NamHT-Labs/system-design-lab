@@ -1,6 +1,6 @@
 /**
  * Reusable isometric layout templates ensuring clean, non-overlapping 2.5D coordinates
- * on the 820x460 stage across all 159 AlgoMaster System Design lessons.
+ * on the 820x460 stage across all 159 Code to Scale System Design lessons.
  */
 
 export const SLOTS = {
@@ -59,7 +59,7 @@ export function placeNodes(layoutName, nodeDefs) {
 }
 
 /**
- * Helper to create a concise, well-structured AlgoMaster lesson object.
+ * Helper to create a concise, well-structured Code to Scale lesson object.
  */
 export function defineLesson({
   id,

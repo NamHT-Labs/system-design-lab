@@ -14,7 +14,7 @@ test('all DEEP_DIVES entries reference valid lesson IDs and have required fields
   }
 });
 
-test('curriculum defines all 20 AlgoMaster modules and comprehensive lessons', () => {
+test('curriculum defines all 20 Code to Scale modules and comprehensive lessons', () => {
   assert.equal(MODULES.length, 20);
   assert.ok(LESSONS.length >= 150, `Expected at least 150 lessons, got ${LESSONS.length}`);
   for (let m = 0; m < MODULES.length; m++) {
