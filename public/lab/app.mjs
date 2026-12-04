@@ -15,9 +15,37 @@ const world = $('world');
 const hint = $('hint');
 const packet = $('packet');
 
+const LAB_STORAGE_PREFIX = 'sd-lab-v1-';
+
+function saveLabState() {
+  try {
+    localStorage.setItem(
+      `${LAB_STORAGE_PREFIX}${currentChallengeId}`,
+      JSON.stringify({ nodes: lab.nodes, edges: lab.edges, next: lab.next })
+    );
+  } catch {}
+}
+
+function loadSavedLabState(challengeId) {
+  try {
+    const raw = localStorage.getItem(`${LAB_STORAGE_PREFIX}${challengeId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed?.nodes) || !Array.isArray(parsed?.edges)) return null;
+    return {
+      ...createChallengeLab(challengeId),
+      nodes: parsed.nodes,
+      edges: parsed.edges,
+      next: Number(parsed.next) || Math.max(0, ...parsed.nodes.map((n) => n.id)) + 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
 let currentChallengeId = CHALLENGES[0].id;
 let viewMode = 'brief'; // 'brief' | 'arena'
-let lab = createChallengeLab(currentChallengeId);
+let lab = loadSavedLabState(currentChallengeId) || createChallengeLab(currentChallengeId);
 let selected = null;
 let linkStart = null;
 let wireDrag = null;
@@ -134,10 +162,11 @@ function setScreen(mode) {
   }
 }
 
-function selectChallenge(id, stayInCurrentView = true) {
+function selectChallenge(id, stayInCurrentView = true, forceClear = false) {
   currentChallengeId = id;
   $('challenge').value = id;
-  lab = createChallengeLab(id);
+  lab = (!forceClear && loadSavedLabState(id)) || createChallengeLab(id);
+  if (forceClear) saveLabState();
   selected = null;
   linkStart = null;
   resetScoreUi();
@@ -145,7 +174,11 @@ function selectChallenge(id, stayInCurrentView = true) {
   renderBrief();
   renderTestCasesPlaceholder();
   stop();
-  say(`Blank canvas ready for "${getChallenge().title}". Drag Client + components from the palette below!`);
+  say(
+    lab.nodes.length
+      ? `Restored your saved architecture (${lab.nodes.length} nodes) for "${getChallenge().title}".`
+      : `Blank canvas ready for "${getChallenge().title}". Drag Client + components from the palette below!`
+  );
   if (!stayInCurrentView) renderBrief();
 }
 
@@ -417,6 +450,7 @@ function render(chaosKilledId = null) {
   }
   renderEdges(chaosKilledId);
   inspect();
+  saveLabState();
   for (const id of ['scenario', 'challenge', 'runLoad', 'autoArrange']) $(id).disabled = !editable();
   $('run').textContent = playing ? 'Pause' : iterator ? 'Resume' : 'Run Trace';
   $('step').disabled = playing || rampRunning;
@@ -788,7 +822,7 @@ $('challenge').onchange = () => {
 };
 
 $('loadStarter').onclick = () => {
-  selectChallenge(currentChallengeId, true);
+  selectChallenge(currentChallengeId, true, true);
 };
 
 $('autoArrange').onclick = () => {

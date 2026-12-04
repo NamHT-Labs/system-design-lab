@@ -63,8 +63,30 @@ export function useStudioState(initialLessonId) {
     if (Array.isArray(savedRecent) && savedRecent.length > 0) {
       setRecentIds(savedRecent);
     }
+
+    const savedTrack = readStorage('track', 'all');
+    if (savedTrack) setTrackId(savedTrack);
+
+    // Restore last active lesson, step, and tab when entering Studio without a specific /learn/[slug] deep link
+    if (!initialLessonId) {
+      const savedSession = readJsonStorage('session', null);
+      if (savedSession && typeof savedSession === 'object') {
+        const found = savedSession.lessonId && LESSONS.find((l) => l.id === savedSession.lessonId);
+        if (found) {
+          setLessonId(found.id);
+          setExpandedMods((prev) => new Set([...prev, found.moduleIndex]));
+          const maxStep = Math.max(0, (found.steps?.length || 1) - 1);
+          const restoredStep = Math.max(0, Math.min(maxStep, Number(savedSession.stepIndex) || 0));
+          setStepIndex(restoredStep);
+        }
+        if (savedSession.tab && ['learn', 'cases', 'practice', 'lab', 'tools'].includes(savedSession.tab)) {
+          if (savedSession.tab === 'lab') setLabMounted(true);
+          setTab(savedSession.tab);
+        }
+      }
+    }
     setHydrated(true);
-  }, []);
+  }, [initialLessonId]);
 
   useEffect(() => {
     if (hydrated) writeJsonStorage('completed', completed);
@@ -73,6 +95,16 @@ export function useStudioState(initialLessonId) {
   useEffect(() => {
     if (hydrated) writeJsonStorage('recent', recentIds);
   }, [recentIds, hydrated]);
+
+  useEffect(() => {
+    if (hydrated) writeStorage('track', trackId);
+  }, [trackId, hydrated]);
+
+  useEffect(() => {
+    if (hydrated) {
+      writeJsonStorage('session', { lessonId, stepIndex, tab });
+    }
+  }, [lessonId, stepIndex, tab, hydrated]);
 
   const toggleTheme = useCallback(() => {
     setDark((prev) => {
