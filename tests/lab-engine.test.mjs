@@ -48,14 +48,14 @@ test('Outbox preserves event when Message Queue is offline', () => {
 });
 
 
-test('Load Test detects bottlenecks on minimal starter topology for flash-sale', () => {
+test('Challenge starts with a blank empty canvas and fails until learner builds topology', () => {
   const ch = CHALLENGES.find((c) => c.id === 'flash-sale');
-  const lab = createChallengeLab('flash-sale');
-  const report = evaluateLoadTest(lab, ch);
+  const blank = createChallengeLab('flash-sale');
+  assert.equal(blank.nodes.length, 0);
+  assert.equal(blank.edges.length, 0);
+  const report = evaluateLoadTest(blank, ch);
   assert.equal(report.passed, false);
-  assert.ok(report.overloaded.length >= 2, 'Starter API and DB should both be overloaded');
-  assert.ok(report.spofs.length >= 1, 'Starter topology should flag SPOF');
-  assert.ok(report.errorPct > 0);
+  assert.equal(report.errorPct, 100);
 });
 
 test('Load Test passes when learner scales topology with CDN, LB, 3 APIs, Cache, 2 DBs, Queue & Worker', () => {
@@ -89,14 +89,21 @@ test('Load Test passes when learner scales topology with CDN, LB, 3 APIs, Cache,
 });
 
 
-test('Progressive 4-stage Test Suite passes Smoke on starter, fails at Growth, and passes 4/4 when scaled', () => {
+test('Progressive 4-stage Test Suite passes Smoke on minimal 3-node build, fails at Growth, and passes 4/4 when scaled', () => {
   const ch = CHALLENGES.find((c) => c.id === 'flash-sale');
-  const starter = createChallengeLab('flash-sale');
-  const starterSuite = runTestSuite(starter, ch);
-  assert.equal(starterSuite.totalCount, 4);
-  assert.equal(starterSuite.results[0].passed, true, 'Starter should pass Case 1 Smoke (low load)');
-  assert.equal(starterSuite.results[1].passed, false, 'Starter should fail Case 2 Growth traffic');
-  assert.equal(starterSuite.allPassed, false);
+  const minimal = {
+    nodes: [
+      { id: 1, type: 'client', x: 120, y: 310, up: true },
+      { id: 2, type: 'api', x: 420, y: 310, up: true },
+      { id: 3, type: 'db', x: 740, y: 310, up: true },
+    ],
+    edges: [[1, 2], [2, 3]],
+  };
+  const minimalSuite = runTestSuite(minimal, ch);
+  assert.equal(minimalSuite.totalCount, 4);
+  assert.equal(minimalSuite.results[0].passed, true, 'Minimal 3-node build should pass Case 1 Smoke (low load)');
+  assert.equal(minimalSuite.results[1].passed, false, 'Minimal 3-node build should fail Case 2 Growth traffic');
+  assert.equal(minimalSuite.allPassed, false);
 
   const scaled = {
     nodes: [

@@ -257,3 +257,13 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
   .brief-grid{grid-template-columns:1fr}
   .brief-cta-col{align-items:flex-start}
 }
+
+.empty-prompt{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  max-width:460px;text-align:center;padding:16px 20px;border-radius:14px;
+  background:#0b1524e6;border:1px dashed #345577;pointer-events:none;
+  display:grid;gap:6px;z-index:4
+}
+.empty-prompt strong{font-size:15px;color:var(--mint)}
+.empty-prompt span{font-size:12.8px;color:var(--muted);line-height:1.5}
+.empty-prompt b{color:var(--ink)}

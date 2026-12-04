@@ -253,14 +253,11 @@ export function createLab() {
   };
 }
 
-export function createChallengeLab(challengeId) {
-  const challenge = CHALLENGES.find((c) => c.id === challengeId) || CHALLENGES[0];
-  const nodes = challenge.starter.nodes.map((n) => ({ ...n }));
-  const edges = challenge.starter.edges.map((e) => [...e]);
+export function createChallengeLab() {
   return {
-    nodes,
-    edges,
-    next: Math.max(0, ...nodes.map((n) => n.id)) + 1,
+    nodes: [],
+    edges: [],
+    next: 1,
     caches: new Map(),
     orders: new Map(),
     orderCount: 0,

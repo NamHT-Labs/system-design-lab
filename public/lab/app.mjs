@@ -18,7 +18,7 @@ const packet = $('packet');
 let currentChallengeId = CHALLENGES[0].id;
 let viewMode = 'brief'; // 'brief' | 'arena'
 let lab = createChallengeLab(currentChallengeId);
-let selected = 2;
+let selected = null;
 let linkMode = false;
 let linkStart = null;
 let angle = -10;
@@ -134,14 +134,14 @@ function selectChallenge(id, stayInCurrentView = true) {
   currentChallengeId = id;
   $('challenge').value = id;
   lab = createChallengeLab(id);
-  selected = lab.nodes[1]?.id || 1;
+  selected = null;
   linkStart = null;
   resetScoreUi();
   buildSpecsHtml($('challengeSpecs'), getChallenge());
   renderBrief();
   renderTestCasesPlaceholder();
   stop();
-  say(`Loaded "${getChallenge().title}". Drag components, connect nodes, then click ⚡ Run Test Suite.`);
+  say(`Blank canvas ready for "${getChallenge().title}". Drag Client + components from the palette below!`);
   if (!stayInCurrentView) renderBrief();
 }
 
@@ -225,6 +225,7 @@ function renderEdges() {
 }
 
 function render(chaosKilledId = null) {
+  $('emptyPrompt').hidden = lab.nodes.length > 0;
   $('nodes').replaceChildren();
   for (const node of lab.nodes) {
     const [label, icon, color] = types[node.type];

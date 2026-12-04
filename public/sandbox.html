@@ -20,8 +20,8 @@
     <div class="header-right">
       <span id="ollamaStatus" class="ollama-pill" title="Local Ollama AI status">○ Checking Ollama...</span>
       <button id="toggleViewBtn" hidden>← Problem Brief</button>
-      <button id="loadStarter" hidden title="Reset to minimal starter topology for this challenge">Reset Starter</button>
-      <button id="reset" hidden>Load Reference</button>
+      <button id="loadStarter" hidden title="Clear canvas to empty whiteboard">Clear Canvas</button>
+      <button id="reset" hidden title="Load an 8-node sample architecture">Load Sample</button>
     </div>
   </header>
 
@@ -102,6 +102,10 @@
           <div id="nodes"></div>
         </div>
         <div id="rampBanner" class="ramp-banner" hidden></div>
+        <div id="emptyPrompt" class="empty-prompt">
+          <strong>Blank Architecture Canvas</strong>
+          <span>Drag components from the <b>Component Palette</b> below (start with <b>Client</b>) onto this 3D grid, then click <b>Connect Nodes</b> to wire your architecture from scratch.</span>
+        </div>
         <div id="hint" role="status">Drag components from the palette below, connect nodes, then click ⚡ Run Test Suite.</div>
       </div>
 
