@@ -19,11 +19,15 @@ let currentChallengeId = CHALLENGES[0].id;
 let viewMode = 'brief'; // 'brief' | 'arena'
 let lab = createChallengeLab(currentChallengeId);
 let selected = null;
-let linkMode = false;
 let linkStart = null;
-let angle = -10;
-let tilt = 48;
+let wireDrag = null;
+let angle = 0;
+let tilt = 0;
 let scale = 1;
+let userZoom = 1;
+let panX = 0;
+let panY = 0;
+let panDrag = null;
 let drag = null;
 let iterator = null;
 let timer = null;
@@ -170,7 +174,10 @@ function buildPalette() {
 
     chip.onclick = () => {
       if (!editable()) return;
-      addType(type, 420 + (lab.nodes.length % 5) * 40, 200 + (lab.nodes.length % 4) * 75);
+      const colX = TIER_X[type] || 560;
+      const sameColCount = lab.nodes.filter((n) => Math.abs(n.x - colX) < 60).length;
+      const rowY = [310, 165, 455, 95, 525][sameColCount % 5];
+      addType(type, colX, rowY);
     };
     chip.ondragstart = (event) => {
       if (!editable()) {
@@ -183,45 +190,148 @@ function buildPalette() {
   }
 }
 
+const TIER_X = {
+  client: 95,
+  cdn: 255,
+  ratelimit: 255,
+  lb: 420,
+  api: 590,
+  cache: 785,
+  db: 785,
+  replica: 785,
+  queue: 975,
+  worker: 1020,
+};
+
+function autoArrangeLayout() {
+  const groups = new Map();
+  for (const n of lab.nodes) {
+    const col = n.type === 'worker' ? 6 : n.type === 'queue' ? 5 : n.type === 'cache' || n.type === 'db' || n.type === 'replica' ? 4 : n.type === 'api' ? 3 : n.type === 'lb' ? 2 : n.type === 'cdn' || n.type === 'ratelimit' ? 1 : 0;
+    if (!groups.has(col)) groups.set(col, []);
+    groups.get(col).push(n);
+  }
+  const activeCols = [...groups.keys()].sort((a, b) => a - b);
+  const count = activeCols.length || 1;
+  activeCols.forEach((colKey, idx) => {
+    const colNodes = groups.get(colKey);
+    const x = count === 1 ? 560 : 95 + (idx * 930) / (count - 1);
+    const gapY = colNodes.length > 1 ? Math.min(155, 440 / (colNodes.length - 1)) : 0;
+    const startY = 310 - ((colNodes.length - 1) * gapY) / 2;
+    colNodes.forEach((node, rowIdx) => {
+      place(node, x, startY + rowIdx * gapY);
+    });
+  });
+}
+
 function camera() {
   if (!stage.clientWidth) return;
-  scale = Math.min((stage.clientWidth - 22) / 1050, (stage.clientHeight - 46) / 850, 1.2);
-  world.style.transform = `scale(${scale}) rotateX(${tilt}deg) rotateZ(${angle}deg)`;
-  world.style.setProperty('--height', tilt ? '22px' : '0px');
+  const baseScale = Math.min((stage.clientWidth - 22) / 1190, (stage.clientHeight - 46) / 780, 1.12);
+  scale = baseScale * userZoom;
+  world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotateX(${tilt}deg) rotateZ(${angle}deg)`;
+  world.style.setProperty('--height', tilt ? '20px' : '0px');
   world.style.setProperty('--faces', tilt ? 'block' : 'none');
+  const zr = $('zoomReset');
+  if (zr) zr.textContent = `${Math.round(userZoom * 100)}%`;
+}
+
+function setZoom(next) {
+  userZoom = Math.max(0.5, Math.min(2.2, Number(next.toFixed(2))));
+  if (userZoom === 1) {
+    panX = 0;
+    panY = 0;
+  }
+  camera();
 }
 
 function position(x, y) {
   const rect = stage.getBoundingClientRect();
   const a = (angle * Math.PI) / 180;
-  const sx = (x - rect.left - rect.width / 2) / scale;
-  const sy = (y - rect.top - rect.height / 2) / scale / Math.cos((tilt * Math.PI) / 180);
-  return [480 + sx * Math.cos(a) + sy * Math.sin(a), 310 - sx * Math.sin(a) + sy * Math.cos(a)];
+  const sx = (x - rect.left - rect.width / 2 - panX) / scale;
+  const sy = (y - rect.top - rect.height / 2 - panY) / scale / Math.cos((tilt * Math.PI) / 180);
+  return [560 + sx * Math.cos(a) + sy * Math.sin(a), 310 - sx * Math.sin(a) + sy * Math.cos(a)];
 }
 
 function place(node, x, y) {
-  node.x = Math.max(62, Math.min(898, x));
-  node.y = Math.max(44, Math.min(576, y));
+  node.x = Math.max(66, Math.min(1054, x));
+  node.y = Math.max(54, Math.min(566, y));
 }
 
-function renderEdges() {
+function renderEdges(chaosKilledId = null) {
   $('edges').replaceChildren();
-  for (const [from, to] of lab.edges) {
+  const pkts = $('packets');
+  pkts.replaceChildren();
+  const showFlow = Boolean(rampRunning || lastReport);
+
+  lab.edges.forEach(([from, to], idx) => {
     const a = get(from);
     const b = get(to);
-    if (!a || !b) continue;
+    if (!a || !b) return;
+
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    // Anchor neatly from node side edges instead of center
+    const x1 = Math.abs(dx) >= Math.abs(dy) ? a.x + Math.sign(dx || 1) * 58 : a.x;
+    const y1 = Math.abs(dx) >= Math.abs(dy) ? a.y : a.y + Math.sign(dy || 1) * 38;
+    const x2 = Math.abs(dx) >= Math.abs(dy) ? b.x - Math.sign(dx || 1) * 62 : b.x;
+    const y2 = Math.abs(dx) >= Math.abs(dy) ? b.y : b.y - Math.sign(dy || 1) * 42;
+
+    const bend = Math.max(36, Math.abs(x2 - x1) * 0.42);
+    const d =
+      Math.abs(dx) >= Math.abs(dy)
+        ? `M ${x1} ${y1} C ${x1 + Math.sign(dx || 1) * bend} ${y1}, ${x2 - Math.sign(dx || 1) * bend} ${y2}, ${x2} ${y2}`
+        : `M ${x1} ${y1} C ${x1} ${y1 + Math.sign(dy || 1) * 40}, ${x2} ${y2 - Math.sign(dy || 1) * 40}, ${x2} ${y2}`;
+
+    const targetDown = !b.up || chaosKilledId === b.id;
+    const sourceDown = !a.up || chaosKilledId === a.id;
+    const targetStat = lastReport?.nodeStats?.[b.id];
+    const flowState = targetDown || sourceDown
+      ? 'bad'
+      : targetStat?.util > 100
+        ? 'bad'
+        : targetStat?.util >= 75
+          ? 'warn'
+          : 'ok';
+
+    const pathId = `wire-path-${idx}`;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const distance = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const trim = Math.min(68, distance / 3) / distance;
-    path.setAttribute('d', `M ${a.x} ${a.y} L ${b.x - (b.x - a.x) * trim} ${b.y - (b.y - a.y) * trim}`);
-    path.setAttribute('marker-end', 'url(#arrow)');
+    path.setAttribute('id', pathId);
+    path.setAttribute('d', d);
     path.classList.add('wire');
-    if (rampRunning) path.classList.add('active');
+
+    if (showFlow) {
+      path.classList.add(`flow-${flowState}`);
+      path.setAttribute('marker-end', `url(#arrow-${flowState})`);
+    } else {
+      path.setAttribute('marker-end', 'url(#arrow)');
+    }
+
     if (active && ((active.from === from && active.to === to) || (active.from === to && active.to === from))) {
       path.classList.add('active');
     }
     $('edges').append(path);
-  }
+
+    // Stream glowing data packets along every active edge during & after test runs!
+    if (showFlow && !sourceDown) {
+      const pktColor = flowState === 'bad' ? '#fb7185' : flowState === 'warn' ? '#fbbf24' : '#22d3ee';
+      const dur = rampRunning ? '0.95s' : flowState === 'bad' ? '2.2s' : '1.45s';
+      const dotCount = rampRunning ? 2 : 1;
+      for (let p = 0; p < dotCount; p++) {
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', flowState === 'bad' ? '4.5' : '4');
+        dot.setAttribute('fill', pktColor);
+        dot.setAttribute('filter', 'url(#pkt-glow)');
+        const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+        anim.setAttribute('dur', dur);
+        anim.setAttribute('repeatCount', 'indefinite');
+        anim.setAttribute('begin', `${((idx % 4) * 0.22 + p * 0.48).toFixed(2)}s`);
+        const mpath = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
+        mpath.setAttribute('href', `#${pathId}`);
+        anim.append(mpath);
+        dot.append(anim);
+        pkts.append(dot);
+      }
+    }
+  });
 }
 
 function render(chaosKilledId = null) {
@@ -233,8 +343,10 @@ function render(chaosKilledId = null) {
     const isDown = !node.up || chaosKilledId === node.id;
     const button = el('button', '');
     button.type = 'button';
+    button.dataset.id = String(node.id);
     button.className = 'node';
     button.classList.toggle('selected', node.id === (linkStart ?? selected));
+    button.classList.toggle('connecting', node.id === linkStart || wireDrag?.fromNode?.id === node.id);
     button.classList.toggle('offline', isDown);
     button.classList.toggle('active', active?.to === node.id);
 
@@ -258,9 +370,28 @@ function render(chaosKilledId = null) {
       button.append(pill);
     }
 
+    // Direct drag-to-connect arrow handle (visible on hover or select)
+    const port = document.createElement('div');
+    port.className = 'port-out';
+    port.textContent = '→';
+    port.title = 'Drag arrow to another node to connect (or click then click target)';
+    port.onpointerdown = (event) => {
+      event.stopPropagation();
+      if (!editable() || event.button !== 0) return;
+      selected = node.id;
+      wireDrag = { fromNode: node, startClientX: event.clientX, startClientY: event.clientY, moved: false, targetId: null };
+      const [wx, wy] = position(event.clientX, event.clientY);
+      updateDraftWire(node, wx, wy);
+      say(`Drag arrow from ${name(node)} onto a target node to connect...`);
+    };
+    port.onclick = (event) => {
+      event.stopPropagation();
+    };
+    button.append(port);
+
     button.onclick = () => selectNode(node);
     button.onpointerdown = (event) => {
-      if (!editable() || linkMode || event.button !== 0) return;
+      if (event.target.closest('.port-out') || !editable() || event.button !== 0) return;
       const [x, y] = position(event.clientX, event.clientY);
       drag = { node, button, x, y, fromX: node.x, fromY: node.y, moved: false };
       button.setPointerCapture(event.pointerId);
@@ -284,29 +415,51 @@ function render(chaosKilledId = null) {
     };
     $('nodes').append(button);
   }
-  renderEdges();
+  renderEdges(chaosKilledId);
   inspect();
-  for (const id of ['link', 'scenario', 'challenge', 'runLoad']) $(id).disabled = !editable();
+  for (const id of ['scenario', 'challenge', 'runLoad', 'autoArrange']) $(id).disabled = !editable();
   $('run').textContent = playing ? 'Pause' : iterator ? 'Resume' : 'Run Trace';
   $('step').disabled = playing || rampRunning;
 }
 
-function selectNode(node) {
-  selected = node.id;
-  if (linkMode && editable()) {
-    if (linkStart === null) {
-      linkStart = node.id;
-      say(`Connect from ${name(node)} → click a target node.`);
-    } else {
-      if (linkStart === node.id) say('Pick a different target node.');
-      else if (lab.edges.some(([a, b]) => a === linkStart && b === node.id)) say('That connection already exists.');
-      else {
-        lab.edges.push([linkStart, node.id]);
-        say(`Connected ${name(get(linkStart))} → ${name(node)}.`);
-      }
-      linkStart = null;
-    }
+function updateDraftWire(fromNode, tx, ty) {
+  const draft = $('draftWire');
+  if (!fromNode) {
+    draft.setAttribute('visibility', 'hidden');
+    return;
   }
+  const x1 = fromNode.x + 58;
+  const y1 = fromNode.y;
+  const bend = Math.max(40, Math.abs(tx - x1) * 0.45);
+  draft.setAttribute('d', `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${tx - bend} ${ty}, ${tx} ${ty}`);
+  draft.setAttribute('visibility', 'visible');
+}
+
+function connectNodes(fromId, toId) {
+  if (fromId === toId) {
+    say('Pick a different target node.');
+    return;
+  }
+  if (lab.edges.some(([a, b]) => a === fromId && b === toId)) {
+    say('That connection already exists.');
+    return;
+  }
+  lab.edges.push([fromId, toId]);
+  say(`Connected ${name(get(fromId))} → ${name(get(toId))}.`);
+}
+
+function selectNode(node) {
+  if (linkStart !== null && editable()) {
+    if (linkStart !== node.id) {
+      connectNodes(linkStart, node.id);
+    }
+    linkStart = null;
+    selected = node.id;
+    render();
+    return;
+  }
+  selected = node.id;
+  say(`Selected ${name(node)} — drag its → arrow handle onto another node to connect.`);
   render();
 }
 
@@ -567,9 +720,7 @@ function start() {
   if (iterator) return;
   $('log').replaceChildren();
   $('summary').textContent = 'Processing request...';
-  linkMode = false;
   linkStart = null;
-  $('link').setAttribute('aria-pressed', 'false');
   iterator = simulate(lab, $('scenario').value, `order-${++request}`);
 }
 
@@ -640,8 +791,15 @@ $('loadStarter').onclick = () => {
   selectChallenge(currentChallengeId, true);
 };
 
+$('autoArrange').onclick = () => {
+  autoArrangeLayout();
+  say('Auto-arranged components cleanly left-to-right by architectural tier.');
+  render();
+};
+
 $('reset').onclick = () => {
   lab = createLab();
+  autoArrangeLayout();
   selected = 3;
   linkStart = null;
   resetScoreUi();
@@ -676,16 +834,74 @@ $('view').onclick = () => {
   $('view').setAttribute('aria-pressed', Boolean(tilt));
   camera();
 };
+$('zoomIn').onclick = () => setZoom(userZoom + 0.15);
+$('zoomOut').onclick = () => setZoom(userZoom - 0.15);
+$('zoomReset').onclick = () => {
+  panX = 0;
+  panY = 0;
+  setZoom(1);
+};
+
+stage.addEventListener(
+  'wheel',
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    setZoom(userZoom + (event.deltaY < 0 ? 0.12 : -0.12));
+  },
+  { passive: false }
+);
+
+stage.addEventListener('pointerdown', (event) => {
+  if (event.target.closest('.node') || event.target.closest('.zoom-bar') || event.button !== 0) return;
+  panDrag = { x: event.clientX, y: event.clientY, startX: panX, startY: panY };
+});
+window.addEventListener('pointermove', (event) => {
+  if (wireDrag) {
+    if (Math.hypot(event.clientX - wireDrag.startClientX, event.clientY - wireDrag.startClientY) > 6) {
+      wireDrag.moved = true;
+    }
+    const [wx, wy] = position(event.clientX, event.clientY);
+    updateDraftWire(wireDrag.fromNode, wx, wy);
+
+    // Highlight valid target node under pointer
+    document.querySelectorAll('.node.drop-target').forEach((el) => el.classList.remove('drop-target'));
+    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('.node');
+    const targetId = under ? Number(under.dataset.id) : null;
+    if (targetId && targetId !== wireDrag.fromNode.id) {
+      wireDrag.targetId = targetId;
+      under.classList.add('drop-target');
+    } else {
+      wireDrag.targetId = null;
+    }
+    return;
+  }
+  if (!panDrag) return;
+  panX = panDrag.startX + (event.clientX - panDrag.x);
+  panY = panDrag.startY + (event.clientY - panDrag.y);
+  camera();
+});
+window.addEventListener('pointerup', () => {
+  if (wireDrag) {
+    const { fromNode, moved, targetId } = wireDrag;
+    wireDrag = null;
+    updateDraftWire(null);
+    document.querySelectorAll('.node.drop-target').forEach((el) => el.classList.remove('drop-target'));
+    if (moved && targetId) {
+      connectNodes(fromNode.id, targetId);
+      linkStart = null;
+    } else if (!moved) {
+      linkStart = fromNode.id;
+      say(`Connecting from ${name(fromNode)} → click any target node to finish.`);
+    }
+    render();
+  }
+  panDrag = null;
+});
+
 $('rotate').onclick = () => {
   angle = angle >= 20 ? -20 : angle + 10;
   camera();
-};
-$('link').onclick = () => {
-  linkMode = !linkMode;
-  linkStart = null;
-  $('link').setAttribute('aria-pressed', linkMode);
-  say(linkMode ? 'Connect Mode ON: click source node, then target node.' : 'Exited connect mode.');
-  render();
 };
 
 stage.ondragover = (event) => {

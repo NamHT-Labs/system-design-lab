@@ -67,16 +67,19 @@ aside{display:grid;align-content:start;gap:12px}
   touch-action:none;border-bottom:1px solid var(--line)
 }
 #world{
-  position:absolute;top:50%;left:50%;margin:-310px 0 0 -480px;width:960px;height:620px;
-  transform-style:preserve-3d;background-color:#112233;
-  background-image:linear-gradient(#37516455 1px,transparent 1px),linear-gradient(90deg,#37516455 1px,transparent 1px);
-  background-size:32px 32px;border:2px solid #3c5d75;border-radius:16px;box-shadow:0 0 36px #000a
+  position:absolute;top:50%;left:50%;margin:-310px 0 0 -560px;width:1120px;height:620px;
+  transform-style:preserve-3d;background-color:#0e1b2b;
+  background-image:linear-gradient(#2c466038 1px,transparent 1px),linear-gradient(90deg,#2c466038 1px,transparent 1px);
+  background-size:36px 36px;border:1.5px solid #2b4560;border-radius:18px;box-shadow:0 12px 42px #000b
 }
 #wires,#nodes{position:absolute;inset:0;transform-style:preserve-3d}
 #wires{overflow:visible;pointer-events:none}
-.wire{stroke:#6c8e9e;stroke-width:2.5;fill:none}
-.wire.active{stroke:var(--mint);stroke-width:5}
-#packet{fill:#c5ff92;filter:drop-shadow(0 0 6px #95ffa4)}
+.wire{stroke:#4b647d;stroke-width:1.75;fill:none;stroke-linecap:round;transition:stroke .2s ease}
+.wire.flow-ok{stroke:#22d3ee99;stroke-width:2}
+.wire.flow-warn{stroke:#fbbf24aa;stroke-width:2}
+.wire.flow-bad{stroke:#fb7185bb;stroke-width:2.2;stroke-dasharray:6 4}
+.wire.active{stroke:#22d3ee;stroke-width:3}
+#packet{fill:#34d399;filter:url(#pkt-glow)}
 .node{
   --accent:#22d3ee;position:absolute;width:116px;height:76px;padding:3px;
   display:grid;place-content:center;text-align:center;gap:1px;
@@ -267,3 +270,38 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
 .empty-prompt strong{font-size:15px;color:var(--mint)}
 .empty-prompt span{font-size:12.8px;color:var(--muted);line-height:1.5}
 .empty-prompt b{color:var(--ink)}
+
+.zoom-bar{
+  position:absolute;bottom:10px;right:12px;z-index:6;
+  display:flex;align-items:center;gap:2px;padding:3px;border-radius:10px;
+  background:#09111ce8;border:1px solid var(--line);box-shadow:0 4px 16px #0007
+}
+.zoom-bar button{
+  min-width:30px;height:28px;padding:0 8px;border:0;border-radius:7px;
+  background:transparent;color:var(--ink);font:700 13px/1 ui-monospace,SFMono-Regular,monospace
+}
+.zoom-bar button:hover{background:#192b40;color:var(--mint)}
+#zoomReset{min-width:50px;font-size:11.5px;color:var(--muted)}
+
+/* Direct Drag-to-Connect Port Handle on Nodes */
+.port-out{
+  position:absolute;top:50%;right:-14px;transform:translateY(-50%);
+  width:24px;height:24px;border-radius:999px;
+  display:grid;place-content:center;
+  background:linear-gradient(135deg,#22d3ee,#3b82f6);color:#041520;
+  border:2px solid #09111c;font:900 13px/1 system-ui,sans-serif;
+  box-shadow:0 0 12px #22d3ee88;cursor:crosshair;
+  opacity:0;pointer-events:none;transition:opacity .14s ease,transform .14s ease;
+  z-index:10
+}
+.node:hover .port-out,.node.selected .port-out,.node.connecting .port-out{
+  opacity:1;pointer-events:auto
+}
+.port-out:hover{transform:translateY(-50%) scale(1.16)}
+.node.drop-target{
+  outline:3px solid #22d3ee!important;outline-offset:4px;
+  box-shadow:0 0 24px #22d3ee99!important
+}
+.draft-wire{
+  stroke:#22d3ee;stroke-width:2.4;stroke-dasharray:6 4;fill:none;pointer-events:none
+}

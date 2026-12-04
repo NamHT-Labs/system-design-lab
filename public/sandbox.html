@@ -79,9 +79,9 @@
           </div>
           <div class="controls">
             <button class="primary" id="runLoad">⚡ Run Test Suite (Low → Peak)</button>
-            <button id="link" aria-pressed="false">Connect Nodes</button>
+            <button id="autoArrange" title="Neatly arrange nodes left-to-right by architectural tier">✨ Auto-Layout</button>
             <button id="rotate">Rotate</button>
-            <button id="view" aria-pressed="true">3D</button>
+            <button id="view" aria-pressed="false">2D</button>
           </div>
         </div>
         <div id="challengeSpecs" class="challenge-specs"></div>
@@ -90,30 +90,53 @@
       <!-- 3D / 2D Interactive Canvas -->
       <div id="stage" aria-label="Architecture diagram">
         <div id="world">
-          <svg id="wires" width="960" height="620" aria-hidden="true">
+          <svg id="wires" width="1120" height="620" aria-hidden="true">
             <defs>
-              <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse">
-                <path d="M0 0L8 4L0 8Z" fill="#73939a"/>
+              <marker id="arrow" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#64748b"/>
               </marker>
+              <marker id="arrow-ok" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#22d3ee"/>
+              </marker>
+              <marker id="arrow-warn" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#fbbf24"/>
+              </marker>
+              <marker id="arrow-bad" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#fb7185"/>
+              </marker>
+              <filter id="pkt-glow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
             </defs>
             <g id="edges"></g>
-            <circle id="packet" r="8" visibility="hidden"/>
+            <path id="draftWire" class="draft-wire" visibility="hidden" marker-end="url(#arrow-ok)"/>
+            <g id="packets"></g>
+            <circle id="packet" r="6" visibility="hidden"/>
           </svg>
           <div id="nodes"></div>
         </div>
         <div id="rampBanner" class="ramp-banner" hidden></div>
         <div id="emptyPrompt" class="empty-prompt">
           <strong>Blank Architecture Canvas</strong>
-          <span>Drag components from the <b>Component Palette</b> below (start with <b>Client</b>) onto this 3D grid, then click <b>Connect Nodes</b> to wire your architecture from scratch.</span>
+          <span>Drag components from the <b>Component Palette</b> below (start with <b>Client</b>). Click any node and drag its <b>→ arrow handle</b> onto another node to connect.</span>
         </div>
-        <div id="hint" role="status">Drag components from the palette below, connect nodes, then click ⚡ Run Test Suite.</div>
+        <div id="hint" role="status">Drag components onto the canvas, then drag a node's → handle onto another node to connect.</div>
+        <div class="zoom-bar" aria-label="Canvas zoom controls">
+          <button type="button" id="zoomOut" title="Zoom out (−)">−</button>
+          <button type="button" id="zoomReset" title="Reset zoom to 100%">100%</button>
+          <button type="button" id="zoomIn" title="Zoom in (+)">+</button>
+        </div>
       </div>
 
       <!-- Draggable Component Palette -->
       <div class="palette-wrap">
         <div class="palette-head">
           <strong>Component Palette</strong>
-          <small>Drag any component onto the 3D stage (or click to add), then use <b>Connect Nodes</b> to wire it up.</small>
+          <small>Drag or click any component to add. Click a node and drag its <b>→</b> arrow handle onto another node to connect.</small>
         </div>
         <div id="palette" class="palette"></div>
       </div>
