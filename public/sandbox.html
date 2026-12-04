@@ -25,45 +25,52 @@
     </div>
   </header>
 
-  <!-- SCREEN 1: LEETCODE-STYLE PROBLEM BRIEF -->
+  <!-- SCREEN 1: LEETCODE-STYLE PROBLEM BRIEF (20 REAL-WORLD COMPANY CHALLENGES) -->
   <section id="briefView" class="brief-shell">
-    <div class="brief-picker" id="briefPicker" role="tablist" aria-label="Select challenge"></div>
+    <div class="brief-toolbar">
+      <div id="briefFilters" class="brief-filters" role="tablist" aria-label="Filter challenges by category"></div>
+      <span id="solvedCounter" class="solved-pill">0 / 20 Solved</span>
+    </div>
 
-    <div class="brief-card">
-      <div class="brief-card__head">
-        <div>
-          <span class="brief-eyebrow">SYSTEM DESIGN CHALLENGE</span>
-          <h1 id="briefTitle"></h1>
-          <p id="briefSummary" class="brief-summary"></p>
-        </div>
-        <div class="brief-cta-col">
-          <span id="briefDiff" class="diff-pill"></span>
-          <button id="startChallengeBtn" class="primary start-btn">▶ Start Test &amp; Open 3D Canvas</button>
-        </div>
-      </div>
+    <div class="brief-split">
+      <div class="brief-list-col" id="briefPicker" role="tablist" aria-label="Select challenge"></div>
 
-      <div id="briefSpecs" class="challenge-specs"></div>
-
-      <div class="brief-grid">
-        <div class="brief-box">
-          <h2>1. Requirements &amp; Constraints</h2>
-          <ul id="briefReqs" class="brief-list"></ul>
+      <div class="brief-card">
+        <div class="brief-card__head">
+          <div>
+            <span id="briefEyebrow" class="brief-eyebrow">SYSTEM DESIGN CHALLENGE</span>
+            <h1 id="briefTitle"></h1>
+            <p id="briefSummary" class="brief-summary"></p>
+          </div>
+          <div class="brief-cta-col">
+            <span id="briefDiff" class="diff-pill"></span>
+            <button id="startChallengeBtn" class="primary start-btn">▶ Start Test &amp; Open Canvas</button>
+          </div>
         </div>
 
-        <div class="brief-box">
-          <h2>2. Progressive Test Cases (Low → Peak → Chaos)</h2>
-          <p class="brief-sub">When you click <b>Run Test Suite</b> inside the 3D canvas, traffic ramps up stage-by-stage:</p>
-          <ol id="briefCases" class="brief-cases"></ol>
+        <div id="briefSpecs" class="challenge-specs"></div>
+
+        <div class="brief-grid">
+          <div class="brief-box">
+            <h2>1. Requirements &amp; Constraints</h2>
+            <ul id="briefReqs" class="brief-list"></ul>
+          </div>
+
+          <div class="brief-box">
+            <h2>2. Progressive Test Cases (Low → Peak → Chaos)</h2>
+            <p class="brief-sub">When you click <b>Run Test Suite</b> inside the canvas, traffic ramps up stage-by-stage:</p>
+            <ol id="briefCases" class="brief-cases"></ol>
+          </div>
         </div>
-      </div>
 
-      <details class="brief-hints">
-        <summary>💡 Guided Strategy &amp; Step-by-Step Hints (Click to reveal)</summary>
-        <ol id="briefHints" class="brief-list"></ol>
-      </details>
+        <details class="brief-hints">
+          <summary>💡 Guided Strategy &amp; Step-by-Step Hints (Click to reveal)</summary>
+          <ol id="briefHints" class="brief-list"></ol>
+        </details>
 
-      <div class="brief-howto">
-        <span><b>How it works:</b> 1. Click <b>Start Test</b> → 2. Drag components from the palette onto the 3D canvas → 3. Click <b>Connect Nodes</b> to wire traffic → 4. Click <b>⚡ Run Test Suite</b> to ramp load from low to peak and get live AI feedback.</span>
+        <div class="brief-howto">
+          <span><b>How it works:</b> 1. Click <b>Start Test</b> → 2. Drag components from the palette onto the blank 2D canvas → 3. Click a node and drag its <b>→</b> arrow handle onto another node to connect → 4. Click <b>⚡ Run Test Suite</b> to ramp load from low to peak and get live Ollama AI feedback.</span>
+        </div>
       </div>
     </div>
   </section>

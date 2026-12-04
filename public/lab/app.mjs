@@ -1,6 +1,7 @@
 import {
   types,
   CHALLENGES,
+  CHALLENGE_CATEGORIES,
   createLab,
   createChallengeLab,
   simulate,
@@ -43,6 +44,24 @@ function loadSavedLabState(challengeId) {
   }
 }
 
+const SOLVED_KEY = 'sd-lab-solved-v1';
+function loadSolvedSet() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+function markChallengeSolved(id) {
+  solvedIds.add(id);
+  try {
+    localStorage.setItem(SOLVED_KEY, JSON.stringify([...solvedIds]));
+  } catch {}
+}
+
+let activeCategory = 'All';
+const solvedIds = loadSolvedSet();
 let currentChallengeId = CHALLENGES[0].id;
 let viewMode = 'brief'; // 'brief' | 'arena'
 let lab = loadSavedLabState(currentChallengeId) || createChallengeLab(currentChallengeId);
@@ -80,9 +99,9 @@ const say = (message) => {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Populate Arena Challenge Dropdown
-for (const c of CHALLENGES) {
-  $('challenge').append(new Option(`${c.title} (${c.difficulty})`, c.id));
-}
+CHALLENGES.forEach((c, idx) => {
+  $('challenge').append(new Option(`#${String(idx + 1).padStart(2, '0')} · ${c.title} (${c.difficulty})`, c.id));
+});
 
 function buildSpecsHtml(container, ch) {
   container.replaceChildren();
@@ -105,16 +124,53 @@ function buildSpecsHtml(container, ch) {
 }
 
 function renderBrief() {
+  const filtersEl = $('briefFilters');
+  filtersEl.replaceChildren();
+  for (const cat of CHALLENGE_CATEGORIES) {
+    const count = cat === 'All' ? CHALLENGES.length : CHALLENGES.filter((c) => c.category === cat).length;
+    const pill = el('button', `${cat} (${count})`);
+    pill.type = 'button';
+    pill.className = `cat-pill ${cat === activeCategory ? 'is-active' : ''}`;
+    pill.onclick = () => {
+      activeCategory = cat;
+      const list = activeCategory === 'All' ? CHALLENGES : CHALLENGES.filter((c) => c.category === activeCategory);
+      if (list.length && !list.some((c) => c.id === currentChallengeId)) {
+        selectChallenge(list[0].id, false);
+      } else {
+        renderBrief();
+      }
+    };
+    filtersEl.append(pill);
+  }
+
+  $('solvedCounter').textContent = `${solvedIds.size} / ${CHALLENGES.length} Solved`;
+
+  const visibleChallenges =
+    activeCategory === 'All' ? CHALLENGES : CHALLENGES.filter((c) => c.category === activeCategory);
+
   const picker = $('briefPicker');
   picker.replaceChildren();
-  for (const c of CHALLENGES) {
+  for (const c of visibleChallenges) {
+    const num = String(CHALLENGES.indexOf(c) + 1).padStart(2, '0');
+    const isSolved = solvedIds.has(c.id);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `brief-tab ${c.id === currentChallengeId ? 'is-active' : ''}`;
-    btn.append(
-      el('strong', c.title),
-      el('small', `${c.difficulty} · Peak ${c.workload.rps.toLocaleString()} RPS · p95 ≤ ${c.targets.maxP95Ms} ms`)
-    );
+    btn.className = `brief-row ${c.id === currentChallengeId ? 'is-active' : ''}`;
+
+    const top = el('div', '');
+    top.className = 'brief-row__top';
+    const numSpan = el('span', `#${num} · ${c.company}`);
+    numSpan.className = 'brief-row__num';
+    const rightSpan = el('span', isSolved ? '✓ Solved' : c.difficulty);
+    rightSpan.className = isSolved ? 'brief-row__solved' : 'brief-row__num';
+    top.append(numSpan, rightSpan);
+
+    const title = el('strong', c.title);
+    title.className = 'brief-row__title';
+    const meta = el('small', `Peak ${c.workload.rps.toLocaleString()} RPS · p95 ≤ ${c.targets.maxP95Ms} ms · ${c.category}`);
+    meta.className = 'brief-row__meta';
+    btn.append(top, title, meta);
+
     btn.onclick = () => {
       selectChallenge(c.id, false);
     };
@@ -122,6 +178,8 @@ function renderBrief() {
   }
 
   const ch = getChallenge();
+  const chNum = String(CHALLENGES.indexOf(ch) + 1).padStart(2, '0');
+  $('briefEyebrow').textContent = `#${chNum} · ${ch.category.toUpperCase()} · ${ch.company.toUpperCase()}`;
   $('briefTitle').textContent = ch.title;
   $('briefSummary').textContent = ch.summary;
   $('briefDiff').textContent = `${ch.difficulty.toUpperCase()} · 4 TEST CASES`;
@@ -718,6 +776,10 @@ async function runProgressiveTestSuite() {
 
   lastSuite = suite;
   lastReport = peakResult.report;
+  if (suite.allPassed) {
+    markChallengeSolved(ch.id);
+    renderBrief();
+  }
   renderScorecard(peakResult.report, suite);
   render(null);
 
