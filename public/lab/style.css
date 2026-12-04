@@ -21,7 +21,7 @@ header{justify-content:space-between;padding:12px 20px;border-bottom:1px solid v
 .brand small{display:block;font-size:12px}
 .logo{color:var(--mint);font-size:28px;line-height:1}
 small,p,label{color:var(--muted)}
-main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:14px;padding:14px;max-width:1760px;margin:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,26vw,480px);gap:16px;padding:16px 20px;width:100%;max-width:none;margin:0}
 .workspace,.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
 .panel{padding:14px}
 h1,h2,p{margin:0}
@@ -62,7 +62,7 @@ aside{display:grid;align-content:start;gap:12px}
 
 /* 3D Stage */
 #stage{
-  height:clamp(410px,58vh,640px);position:relative;overflow:hidden;
+  height:clamp(440px,64vh,840px);position:relative;overflow:hidden;
   background:#0a121f;
   touch-action:none;border-bottom:1px solid var(--line)
 }
@@ -187,7 +187,7 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
 [hidden]{display:none!important}
 
 /* ============ LEETCODE-STYLE PROBLEM BRIEF SCREEN ============ */
-.brief-shell{max-width:1280px;margin:0 auto;padding:18px 20px 28px;display:grid;gap:14px}
+.brief-shell{width:100%;max-width:none;margin:0;padding:18px 24px 28px;display:grid;gap:14px}
 .brief-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .brief-tab{
   display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;
@@ -201,11 +201,11 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
   border:1px solid var(--line);border-radius:16px;background:var(--panel);
   padding:22px 24px;display:grid;gap:16px
 }
-.brief-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.brief-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
 .brief-eyebrow{font:800 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:var(--mint)}
 .brief-card__head h1{font-size:24px;margin:5px 0 6px}
-.brief-summary{max-width:740px;font-size:14px;color:var(--muted);line-height:1.55}
-.brief-cta-col{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.brief-summary{max-width:860px;font-size:14px;color:var(--muted);line-height:1.55}
+.brief-cta-col{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}
 .diff-pill{
   font:800 11px/1 ui-monospace,SFMono-Regular,monospace;padding:4px 10px;border-radius:999px;
   border:1px solid #2b4764;background:#13253a;color:var(--mint)
@@ -319,9 +319,9 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
   font:800 12px/1 ui-monospace,SFMono-Regular,monospace;padding:6px 12px;border-radius:999px;
   background:#0d2922;border:1px solid #235747;color:var(--good)
 }
-.brief-split{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+.brief-split{display:grid;grid-template-columns:minmax(320px,26%) minmax(0,1fr);gap:16px;align-items:start}
 .brief-list-col{
-  display:grid;gap:7px;max-height:680px;overflow:auto;padding-right:4px
+  display:grid;gap:7px;max-height:calc(100vh - 155px);overflow:auto;padding-right:4px
 }
 .brief-row{
   display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;
