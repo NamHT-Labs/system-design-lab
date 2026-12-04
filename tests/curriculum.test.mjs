@@ -93,3 +93,18 @@ test('all 6 CASE_STUDIES have valid isometric diagrams and requirements', () => 
     }
   }
 });
+
+
+import { COURSES } from '../src/data/courses.js';
+
+test('all 5 Academy COURSES have valid metadata, modules, and relatedLessonIds', () => {
+  assert.equal(COURSES.length, 5);
+  const validIds = new Set(LESSONS.map((l) => l.id));
+  for (const c of COURSES) {
+    assert.ok(c.id && c.title && c.href, `Invalid course ${c.id}`);
+    assert.ok(c.modules.length >= 4, `Course ${c.id} should have >= 4 modules`);
+    for (const lid of c.relatedLessonIds || []) {
+      assert.ok(validIds.has(lid), `Course ${c.id} references unknown lesson ${lid}`);
+    }
+  }
+});

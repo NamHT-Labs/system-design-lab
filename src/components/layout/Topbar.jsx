@@ -38,7 +38,7 @@ export default function Topbar({
         >
           ◧
         </button>
-        <button className="brand" onClick={() => onSwitchTab('learn')}>
+        <a href="/" className="brand" title="Back to Code to Scale Academy Home" style={{ textDecoration: 'none' }}>
           <img
             src="/logo.jpg"
             alt="Code to Scale"
@@ -48,9 +48,9 @@ export default function Topbar({
           />
           <span className="brand__text">
             <span className="brand__name">CODE TO SCALE</span>
-            <span className="brand__sub">System Design Lab</span>
+            <span className="brand__sub">System Design Studio</span>
           </span>
-        </button>
+        </a>
       </div>
 
       <nav className="topnav" aria-label="Learning modes">
