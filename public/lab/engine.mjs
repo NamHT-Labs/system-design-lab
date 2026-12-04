@@ -19,6 +19,19 @@ export const CHALLENGES = [
     summary: 'Survive a 24,000 RPS flash drop with 80% reads / 20% writes, < 120 ms p95 latency, zero SPOF, and async order notifications.',
     workload: { rps: 24000, readRatio: 0.80, botRatio: 0.05 },
     targets: { maxP95Ms: 120, maxErrorPct: 0.5, requireZeroSpof: true, requireAsync: true, maxCostUsd: 2600 },
+    requirements: [
+      'Serve product catalog reads (80%) and checkout writes (20%) up to 24,000 RPS peak',
+      'Keep p95 latency ≤ 120 ms and error rate ≤ 0.5% under peak traffic',
+      'Eliminate Single Points of Failure (survive 1 API server crashing during peak)',
+      'Decouple order confirmation side-effects asynchronously via Queue + Worker',
+      'Stay within monthly infrastructure budget ≤ $2,600/mo',
+    ],
+    hints: [
+      'Step 1 (Edge & Reads): Put a CDN Edge in front of your Load Balancer to absorb 55% of public reads.',
+      'Step 2 (API Scale & HA): Add a Load Balancer + at least 3 Order API servers so 1 API crash never breaks failover.',
+      'Step 3 (Database Relief): Connect your APIs to a Redis Cache (80% hit rate) and add a second Primary DB or Read Replica.',
+      'Step 4 (Async Decoupling): Wire Primary DB → Message Queue → Async Worker to remove the +65 ms sync penalty.',
+    ],
     starter: {
       nodes: [
         { id: 1, type: 'client', x: 120, y: 310, up: true },
@@ -35,6 +48,17 @@ export const CHALLENGES = [
     summary: 'Handle 40,000 RPS (95% reads / 5% writes) under 80 ms p95 with zero SPOF by offloading reads via CDN, Redis Cache, and Read Replicas.',
     workload: { rps: 40000, readRatio: 0.95, botRatio: 0.0 },
     targets: { maxP95Ms: 80, maxErrorPct: 0.5, requireZeroSpof: true, requireAsync: false, maxCostUsd: 2400 },
+    requirements: [
+      'Handle 40,000 RPS read-heavy feed traffic (95% reads / 5% writes)',
+      'Maintain ultra-fast p95 latency ≤ 80 ms and error rate ≤ 0.5%',
+      'Survive a single API node crash without dropping traffic (Zero SPOF)',
+      'Keep total infrastructure cost ≤ $2,400/mo',
+    ],
+    hints: [
+      'Step 1: Place a CDN Edge right after Client to shed 55% of read load at 8 ms.',
+      'Step 2: Add a Load Balancer + 4 Order APIs (enough headroom even if 1 API goes offline in Chaos Test).',
+      'Step 3: Connect APIs to Redis Cache + Primary DB + Read Replica so SQL stays well below 50% load.',
+    ],
     starter: {
       nodes: [
         { id: 1, type: 'client', x: 120, y: 310, up: true },
@@ -51,6 +75,17 @@ export const CHALLENGES = [
     summary: 'Defend against 50,000 RPS where 45% is malicious bot traffic. Shed abuse at the edge, keep p95 < 100 ms, and maintain zero SPOF.',
     workload: { rps: 50000, readRatio: 0.85, botRatio: 0.45 },
     targets: { maxP95Ms: 100, maxErrorPct: 1.0, requireZeroSpof: true, requireAsync: false, requireRateLimit: true, maxCostUsd: 2800 },
+    requirements: [
+      'Absorb 50,000 RPS total ingress where 45% is automated bot/scraper traffic',
+      'Block malicious bot flood before it saturates origin APIs & databases',
+      'Keep legitimate user p95 latency ≤ 100 ms and error rate ≤ 1.0%',
+      'Maintain Zero SPOF across API tier within $2,800/mo budget',
+    ],
+    hints: [
+      'Step 1: Insert CDN Edge + Rate Limiter between Client and Load Balancer to shed 92% of the 45% bot flood.',
+      'Step 2: Scale behind Load Balancer with 3–4 Order APIs so Chaos Failover still has capacity.',
+      'Step 3: Connect APIs → Redis Cache + Primary DB (+ Read Replica if needed).',
+    ],
     starter: {
       nodes: [
         { id: 1, type: 'client', x: 120, y: 310, up: true },
@@ -68,6 +103,17 @@ export const CHALLENGES = [
     summary: 'Process 12,000 RPS with heavy writes (40% read / 60% write), < 140 ms p95, < 0.1% error, zero SPOF, and decoupled Queue + Worker processing.',
     workload: { rps: 12000, readRatio: 0.40, botRatio: 0.0 },
     targets: { maxP95Ms: 140, maxErrorPct: 0.1, requireZeroSpof: true, requireAsync: true, maxCostUsd: 2800 },
+    requirements: [
+      'Sustain 12,000 RPS write-heavy ledger traffic (40% read / 60% write)',
+      'Strict reliability: p95 ≤ 140 ms and error rate ≤ 0.1%',
+      'Zero SPOF: survive 1 API crash seamlessly',
+      'Decouple receipts/notifications using Message Queue → Async Worker',
+    ],
+    hints: [
+      'Step 1: Add Load Balancer + 3 Order APIs (2 survive Chaos Failover to handle 9k+ RPS).',
+      'Step 2: Writes weigh 1.6× on SQL — use 3 Primary DB shards (or 2 DBs + Redis Cache) to stay under 100% DB load.',
+      'Step 3: Wire DB → Message Queue → Async Worker so slow notifications never block checkout.',
+    ],
     starter: {
       nodes: [
         { id: 1, type: 'client', x: 120, y: 310, up: true },
@@ -78,6 +124,115 @@ export const CHALLENGES = [
     },
   },
 ];
+
+/**
+ * Build 4 LeetCode-style progressive test cases ramping from low RPS to peak + chaos failover.
+ */
+export function buildTestCases(challenge) {
+  const peak = challenge.workload.rps;
+  const smokeRps = Math.max(1000, Math.round(peak * 0.08 / 500) * 500);
+  const growthRps = Math.max(3000, Math.round(peak * 0.40 / 500) * 500);
+  const chaosRps = Math.max(3000, Math.round(peak * 0.70 / 500) * 500);
+
+  return [
+    {
+      id: 'smoke',
+      name: 'Case 1 · Smoke (Low Load)',
+      rps: smokeRps,
+      chaosKillApi: false,
+      strictTargets: false,
+      desc: `Verify basic end-to-end connectivity at ${smokeRps.toLocaleString()} RPS`,
+    },
+    {
+      id: 'growth',
+      name: 'Case 2 · Growth Traffic',
+      rps: growthRps,
+      chaosKillApi: false,
+      strictTargets: false,
+      desc: `Ramp load to ${growthRps.toLocaleString()} RPS to test caching & API scaling`,
+    },
+    {
+      id: 'peak',
+      name: 'Case 3 · Peak SLA Target',
+      rps: peak,
+      chaosKillApi: false,
+      strictTargets: true,
+      desc: `Full ${peak.toLocaleString()} RPS spike — must pass every SLA, HA & budget check`,
+    },
+    {
+      id: 'chaos',
+      name: 'Case 4 · Chaos (1 API Down)',
+      rps: chaosRps,
+      chaosKillApi: true,
+      strictTargets: false,
+      desc: `Kill 1 online API node at ${chaosRps.toLocaleString()} RPS to verify Zero-SPOF failover`,
+    },
+  ];
+}
+
+/**
+ * Evaluate a single test case against a cloned lab topology (so Chaos Kill doesn't mutate user canvas).
+ */
+export function evaluateTestCase(lab, challenge, testCase) {
+  const cloned = {
+    ...lab,
+    nodes: lab.nodes.map((n) => ({ ...n })),
+    edges: lab.edges.map((e) => [...e]),
+  };
+
+  let killedApiId = null;
+  if (testCase.chaosKillApi) {
+    const onlineApis = cloned.nodes.filter((n) => n.type === 'api' && n.up);
+    if (onlineApis.length > 0) {
+      onlineApis[0].up = false;
+      killedApiId = onlineApis[0].id;
+    }
+  }
+
+  const stageChallenge = {
+    ...challenge,
+    workload: { ...challenge.workload, rps: testCase.rps },
+    targets: testCase.strictTargets
+      ? challenge.targets
+      : {
+          ...challenge.targets,
+          // On smoke/growth/chaos stages, enforce latency, error rate, and no overload;
+          // Chaos stage additionally verifies remaining APIs survive without 100% outage.
+          requireZeroSpof: false,
+          requireAsync: testCase.id === 'peak' ? challenge.targets.requireAsync : false,
+          requireRateLimit: testCase.id === 'peak' ? challenge.targets.requireRateLimit : false,
+          maxCostUsd: testCase.strictTargets ? challenge.targets.maxCostUsd : null,
+        },
+  };
+
+  const report = evaluateLoadTest(cloned, stageChallenge);
+  return {
+    testCase,
+    killedApiId,
+    report,
+    passed: report.passed,
+  };
+}
+
+/**
+ * Run all 4 progressive test cases from low RPS to peak + chaos failover.
+ */
+export function runTestSuite(lab, challenge) {
+  const cases = buildTestCases(challenge);
+  const results = cases.map((tc) => evaluateTestCase(lab, challenge, tc));
+  const passedCount = results.filter((r) => r.passed).length;
+  const firstFailure = results.find((r) => !r.passed) || null;
+  const peakResult = results.find((r) => r.testCase.id === 'peak') || results[results.length - 1];
+
+  return {
+    allPassed: passedCount === results.length,
+    passedCount,
+    totalCount: results.length,
+    firstFailure,
+    peakReport: peakResult.report,
+    results,
+  };
+}
 
 export function createLab() {
   const layout = [

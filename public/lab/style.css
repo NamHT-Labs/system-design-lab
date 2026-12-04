@@ -180,3 +180,80 @@ details.trace[open] summary{color:var(--ink);margin-bottom:10px}
   aside{grid-template-columns:1fr}
   header{padding:10px}
 }
+
+[hidden]{display:none!important}
+
+/* ============ LEETCODE-STYLE PROBLEM BRIEF SCREEN ============ */
+.brief-shell{max-width:1280px;margin:0 auto;padding:18px 20px 28px;display:grid;gap:14px}
+.brief-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.brief-tab{
+  display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);text-align:left;cursor:pointer
+}
+.brief-tab:hover{border-color:var(--mint)}
+.brief-tab.is-active{border-color:var(--mint);background:#132338;box-shadow:0 0 0 1px #22d3ee55}
+.brief-tab strong{font-size:14px;color:var(--ink)}
+.brief-tab small{font:700 11.5px/1.3 ui-monospace,SFMono-Regular,monospace;color:var(--muted)}
+.brief-card{
+  border:1px solid var(--line);border-radius:16px;background:var(--panel);
+  padding:22px 24px;display:grid;gap:16px
+}
+.brief-card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.brief-eyebrow{font:800 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.08em;color:var(--mint)}
+.brief-card__head h1{font-size:24px;margin:5px 0 6px}
+.brief-summary{max-width:740px;font-size:14px;color:var(--muted);line-height:1.55}
+.brief-cta-col{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.diff-pill{
+  font:800 11px/1 ui-monospace,SFMono-Regular,monospace;padding:4px 10px;border-radius:999px;
+  border:1px solid #2b4764;background:#13253a;color:var(--mint)
+}
+.start-btn{padding:11px 18px;font-size:14px;border-radius:10px;box-shadow:0 6px 22px #22d3ee33}
+.brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.brief-box{
+  padding:16px;border-radius:12px;background:#0c1422;border:1px solid var(--line)
+}
+.brief-box h2{font-size:14.5px;margin-bottom:10px;color:var(--ink)}
+.brief-sub{font-size:12.5px;margin-bottom:10px}
+.brief-list{margin:0;padding-left:18px;display:grid;gap:7px;font-size:13.2px;color:#d6e4f0;line-height:1.5}
+.brief-cases{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.brief-cases li{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:8px 10px;border-radius:8px;background:#111c2e;border:1px solid #23354c;font-size:12.5px
+}
+.brief-cases li strong{color:var(--ink)}
+.brief-cases li span{font:700 11.5px/1 ui-monospace,SFMono-Regular,monospace;color:var(--mint);white-space:nowrap}
+.brief-hints{
+  padding:13px 16px;border-radius:12px;background:#0f1b2b;border:1px dashed #2e4a69
+}
+.brief-hints summary{cursor:pointer;font-weight:700;font-size:13.5px;color:#fbbf24}
+.brief-hints[open] summary{margin-bottom:10px}
+.brief-howto{
+  padding:11px 14px;border-radius:10px;background:#102235;border:1px solid #224463;
+  font-size:12.8px;color:#cbe0f2
+}
+
+/* ============ RAMP-UP TEST SUITE LIST & BANNER ============ */
+.ramp-banner{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  padding:7px 14px;border-radius:999px;background:#0c1b2ef0;border:1px solid var(--mint);
+  color:var(--mint);font:800 12px/1 ui-monospace,SFMono-Regular,monospace;
+  box-shadow:0 6px 20px #0008;z-index:5;white-space:nowrap
+}
+.tc-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:5px}
+.tc-item{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:7px 9px;border-radius:8px;background:#0c1421;border:1px solid var(--line);
+  font-size:12px;transition:all .15s ease
+}
+.tc-item.running{border-color:var(--mint);background:#102336;box-shadow:0 0 12px #22d3ee33}
+.tc-item.pass{border-color:#1f5a46;background:#0b231c}
+.tc-item.fail{border-color:#682433;background:#261017}
+.tc-item__meta{font:700 11px/1 ui-monospace,SFMono-Regular,monospace;color:var(--muted);white-space:nowrap}
+.tc-item.pass .tc-item__meta{color:var(--good)}
+.tc-item.fail .tc-item__meta{color:var(--bad)}
+.tc-item.running .tc-item__meta{color:var(--mint)}
+
+@media(max-width:860px){
+  .brief-grid{grid-template-columns:1fr}
+  .brief-cta-col{align-items:flex-start}
+}

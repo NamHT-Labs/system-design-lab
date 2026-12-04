@@ -14,19 +14,63 @@
       <b class="logo">⬡</b>
       <div>
         <strong>Code to Scale Lab</strong>
-        <small>Drag-and-Drop Load Test Arena &amp; Local AI Architect</small>
+        <small>LeetCode-Style System Design Arena &amp; Local AI Architect</small>
       </div>
     </div>
     <div class="header-right">
       <span id="ollamaStatus" class="ollama-pill" title="Local Ollama AI status">○ Checking Ollama...</span>
-      <button id="loadStarter" title="Reset to minimal starter topology for this challenge">Start Challenge Blank</button>
-      <button id="reset">Reset Full Demo</button>
+      <button id="toggleViewBtn" hidden>← Problem Brief</button>
+      <button id="loadStarter" hidden title="Reset to minimal starter topology for this challenge">Reset Starter</button>
+      <button id="reset" hidden>Load Reference</button>
     </div>
   </header>
 
-  <main>
+  <!-- SCREEN 1: LEETCODE-STYLE PROBLEM BRIEF -->
+  <section id="briefView" class="brief-shell">
+    <div class="brief-picker" id="briefPicker" role="tablist" aria-label="Select challenge"></div>
+
+    <div class="brief-card">
+      <div class="brief-card__head">
+        <div>
+          <span class="brief-eyebrow">SYSTEM DESIGN CHALLENGE</span>
+          <h1 id="briefTitle"></h1>
+          <p id="briefSummary" class="brief-summary"></p>
+        </div>
+        <div class="brief-cta-col">
+          <span id="briefDiff" class="diff-pill"></span>
+          <button id="startChallengeBtn" class="primary start-btn">▶ Start Test &amp; Open 3D Canvas</button>
+        </div>
+      </div>
+
+      <div id="briefSpecs" class="challenge-specs"></div>
+
+      <div class="brief-grid">
+        <div class="brief-box">
+          <h2>1. Requirements &amp; Constraints</h2>
+          <ul id="briefReqs" class="brief-list"></ul>
+        </div>
+
+        <div class="brief-box">
+          <h2>2. Progressive Test Cases (Low → Peak → Chaos)</h2>
+          <p class="brief-sub">When you click <b>Run Test Suite</b> inside the 3D canvas, traffic ramps up stage-by-stage:</p>
+          <ol id="briefCases" class="brief-cases"></ol>
+        </div>
+      </div>
+
+      <details class="brief-hints">
+        <summary>💡 Guided Strategy &amp; Step-by-Step Hints (Click to reveal)</summary>
+        <ol id="briefHints" class="brief-list"></ol>
+      </details>
+
+      <div class="brief-howto">
+        <span><b>How it works:</b> 1. Click <b>Start Test</b> → 2. Drag components from the palette onto the 3D canvas → 3. Click <b>Connect Nodes</b> to wire traffic → 4. Click <b>⚡ Run Test Suite</b> to ramp load from low to peak and get live AI feedback.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: INTERACTIVE 3D ARENA & PROGRESSIVE TEST RUNNER -->
+  <main id="arenaView" hidden>
     <section class="workspace">
-      <!-- Challenge Mission & Auto Workload Bar -->
       <div class="challenge-bar">
         <div class="challenge-bar__top">
           <div class="challenge-picker">
@@ -34,13 +78,12 @@
             <select id="challenge" name="challenge"></select>
           </div>
           <div class="controls">
-            <button class="primary" id="runLoad">⚡ Run Load Test</button>
+            <button class="primary" id="runLoad">⚡ Run Test Suite (Low → Peak)</button>
             <button id="link" aria-pressed="false">Connect Nodes</button>
             <button id="rotate">Rotate</button>
             <button id="view" aria-pressed="true">3D</button>
           </div>
         </div>
-        <p id="challengeDesc" class="challenge-desc"></p>
         <div id="challengeSpecs" class="challenge-specs"></div>
       </div>
 
@@ -58,7 +101,8 @@
           </svg>
           <div id="nodes"></div>
         </div>
-        <div id="hint" role="status">Drag components from the palette below, connect nodes, then click ⚡ Run Load Test.</div>
+        <div id="rampBanner" class="ramp-banner" hidden></div>
+        <div id="hint" role="status">Drag components from the palette below, connect nodes, then click ⚡ Run Test Suite.</div>
       </div>
 
       <!-- Draggable Component Palette -->
@@ -72,15 +116,16 @@
     </section>
 
     <aside>
-      <!-- Load Test Scorecard -->
+      <!-- LeetCode-Style Progressive Test Suite Runner -->
       <section class="panel" id="scorePanel">
         <div class="panel-head">
-          <h2>Load Test Scorecard</h2>
+          <h2>Test Suite (Low → Peak)</h2>
           <span id="verdictBadge" class="verdict">NOT RUN</span>
         </div>
+        <ol id="testCasesList" class="tc-list"></ol>
         <div id="scoreMetrics" class="score-grid">
-          <div class="score-kpi"><small>ACHIEVED RPS</small><strong id="mRps">—</strong></div>
-          <div class="score-kpi"><small>P95 LATENCY</small><strong id="mLat">—</strong></div>
+          <div class="score-kpi"><small>PEAK RPS</small><strong id="mRps">—</strong></div>
+          <div class="score-kpi"><small>PEAK P95</small><strong id="mLat">—</strong></div>
           <div class="score-kpi"><small>ERROR RATE</small><strong id="mErr">—</strong></div>
           <div class="score-kpi"><small>EST. COST</small><strong id="mCost">—</strong></div>
         </div>
@@ -93,7 +138,7 @@
           <h2>AI Architect Feedback</h2>
           <button id="askAi" class="mini-btn" title="Re-analyze current topology with local Ollama">↻ Analyze</button>
         </div>
-        <div id="aiMeta" class="ai-meta">Run a Load Test to get bottleneck analysis &amp; improvement steps from local Ollama.</div>
+        <div id="aiMeta" class="ai-meta">Click ⚡ Run Test Suite to ramp traffic from low to peak and get live Ollama feedback.</div>
         <div id="aiFeedback" class="ai-body"></div>
       </section>
 
@@ -103,7 +148,7 @@
         <div id="inspector"></div>
       </section>
 
-      <!-- Single Request Trace (Legacy / Deep Trace) -->
+      <!-- Single Request Trace (Collapsible) -->
       <details class="panel trace">
         <summary>Single Request Packet Trace (GET / POST / Retry)</summary>
         <div class="trace-body">

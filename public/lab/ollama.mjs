@@ -29,7 +29,7 @@ export async function detectOllama() {
 /**
  * Stream a Staff-Engineer architecture review from local Ollama (qwen4).
  */
-export async function streamArchitectReview({ model, challenge, lab, report, signal, onToken }) {
+export async function streamArchitectReview({ model, challenge, lab, report, suite, signal, onToken }) {
   const nodeList = lab.nodes
     .map((n) => {
       const stat = report.nodeStats[n.id];
@@ -38,27 +38,43 @@ export async function streamArchitectReview({ model, challenge, lab, report, sig
     .join('\n');
 
   const edgeList = lab.edges.map(([a, b]) => `#${a} -> #${b}`).join(', ') || 'None';
+  const suiteSummary = suite
+    ? suite.results
+        .map(
+          (r) =>
+            `- [${r.passed ? 'PASS' : 'FAIL'}] ${r.testCase.name} (${r.testCase.rps.toLocaleString()} RPS): p95=${r.report.p95Ms}ms, err=${r.report.errorPct}%`
+        )
+        .join('\n')
+    : '';
   const checkList = report.checks
     .map((c) => `- [${c.pass ? 'PASS' : 'FAIL'}] ${c.label}: ${c.detail}`)
     .join('\n');
 
-  const prompt = `You are a Staff System Design Engineer reviewing a learner's interactive architecture in Code to Scale Lab.
+  const verdictLine = suite
+    ? `${suite.allPassed ? 'ACCEPTED' : 'FAILED'} (${suite.passedCount}/${suite.totalCount} test cases${suite.firstFailure ? ` — first failed at ${suite.firstFailure.testCase.name}` : ''})`
+    : report.passed
+      ? 'PASSED'
+      : 'FAILED';
+
+  const prompt = `You are a Staff System Design Engineer reviewing a learner's interactive architecture in Code to Scale Lab (LeetCode-style ramp-up test).
 
 CHALLENGE: ${challenge.title}
-Target Workload: ${challenge.workload.rps.toLocaleString()} RPS (${Math.round(challenge.workload.readRatio * 100)}% Read / ${Math.round((1 - challenge.workload.readRatio) * 100)}% Write${challenge.workload.botRatio ? `, ${Math.round(challenge.workload.botRatio * 100)}% Bot traffic` : ''})
+Target Peak Workload: ${challenge.workload.rps.toLocaleString()} RPS (${Math.round(challenge.workload.readRatio * 100)}% Read / ${Math.round((1 - challenge.workload.readRatio) * 100)}% Write${challenge.workload.botRatio ? `, ${Math.round(challenge.workload.botRatio * 100)}% Bot traffic` : ''})
 
 LEARNER TOPOLOGY:
 ${nodeList}
 Connections: ${edgeList}
 
-LOAD TEST RESULT: ${report.passed ? 'PASSED' : 'FAILED'}
-- Achieved: ${report.achievedRps.toLocaleString()} / ${report.targetRps.toLocaleString()} RPS | p95: ${report.p95Ms} ms | Errors: ${report.errorPct}% | Est. Cost: $${report.totalCostUsd}/mo
+PROGRESSIVE RAMP-UP TEST SUITE: ${verdictLine}
+${suiteSummary}
+
+PEAK SLA CHECKS ($${report.totalCostUsd}/mo):
 ${checkList}
 
 Respond concisely in English (max 160 words) using these exact 3 short bullet sections:
-1. **Bottleneck Diagnosis**: What failed (or why it succeeded) based on the load numbers.
-2. **Exact Next Moves**: Specific components to drag onto the canvas and connect (e.g. "Add 2 Order APIs behind Load Balancer, connect API -> Redis Cache").
-3. **Production Trade-Off**: One sharp senior-level trade-off (cost, cache invalidation, replication lag, or failure mode).`;
+1. **Breaking Point Diagnosis**: At which RPS stage it broke (or why all 4 stages passed) and the exact saturated component.
+2. **Exact Next Moves**: Specific components to drag onto the canvas and connect (e.g. "Add CDN Edge -> Load Balancer -> 3x Order API, connect API -> Redis Cache").
+3. **Production Trade-Off**: One sharp senior-level trade-off (cost, cache invalidation, replication lag, or failover).`;
 
   const res = await fetch(`${OLLAMA_BASE}/api/chat`, {
     method: 'POST',

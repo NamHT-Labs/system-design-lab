@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHALLENGES, createChallengeLab, createLab, evaluateLoadTest, simulate } from '../public/lab/engine.mjs';
+import { CHALLENGES, createChallengeLab, createLab, evaluateLoadTest, runTestSuite, simulate } from '../public/lab/engine.mjs';
 
 function runScenario(lab, scenario, key) {
   return [...simulate(lab, scenario, key)];
@@ -86,4 +86,41 @@ test('Load Test passes when learner scales topology with CDN, LB, 3 APIs, Cache,
   assert.equal(report.passed, true, `Expected PASS, got issues: ${report.issues.join('; ')}`);
   assert.equal(report.errorPct, 0);
   assert.ok(report.p95Ms <= ch.targets.maxP95Ms);
+});
+
+
+test('Progressive 4-stage Test Suite passes Smoke on starter, fails at Growth, and passes 4/4 when scaled', () => {
+  const ch = CHALLENGES.find((c) => c.id === 'flash-sale');
+  const starter = createChallengeLab('flash-sale');
+  const starterSuite = runTestSuite(starter, ch);
+  assert.equal(starterSuite.totalCount, 4);
+  assert.equal(starterSuite.results[0].passed, true, 'Starter should pass Case 1 Smoke (low load)');
+  assert.equal(starterSuite.results[1].passed, false, 'Starter should fail Case 2 Growth traffic');
+  assert.equal(starterSuite.allPassed, false);
+
+  const scaled = {
+    nodes: [
+      { id: 1, type: 'client', x: 80, y: 300, up: true },
+      { id: 2, type: 'cdn', x: 200, y: 300, up: true },
+      { id: 3, type: 'lb', x: 340, y: 300, up: true },
+      { id: 4, type: 'api', x: 500, y: 150, up: true },
+      { id: 5, type: 'api', x: 500, y: 300, up: true },
+      { id: 6, type: 'api', x: 500, y: 450, up: true },
+      { id: 7, type: 'cache', x: 680, y: 150, up: true },
+      { id: 8, type: 'db', x: 680, y: 300, up: true },
+      { id: 9, type: 'db', x: 680, y: 420, up: true },
+      { id: 10, type: 'queue', x: 820, y: 300, up: true },
+      { id: 11, type: 'worker', x: 900, y: 300, up: true },
+    ],
+    edges: [
+      [1, 2], [2, 3],
+      [3, 4], [3, 5], [3, 6],
+      [4, 7], [5, 7], [6, 7],
+      [4, 8], [5, 8], [6, 9],
+      [8, 10], [10, 11],
+    ],
+  };
+  const scaledSuite = runTestSuite(scaled, ch);
+  assert.equal(scaledSuite.allPassed, true, `Expected 4/4 ACCEPTED, first failure: ${scaledSuite.firstFailure?.testCase?.name}`);
+  assert.equal(scaledSuite.passedCount, 4);
 });

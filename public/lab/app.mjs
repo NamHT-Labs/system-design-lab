@@ -1,4 +1,12 @@
-import { types, CHALLENGES, createLab, createChallengeLab, simulate, evaluateLoadTest } from './engine.mjs';
+import {
+  types,
+  CHALLENGES,
+  createLab,
+  createChallengeLab,
+  simulate,
+  buildTestCases,
+  evaluateTestCase,
+} from './engine.mjs';
 import { detectOllama, streamArchitectReview } from './ollama.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +16,7 @@ const hint = $('hint');
 const packet = $('packet');
 
 let currentChallengeId = CHALLENGES[0].id;
+let viewMode = 'brief'; // 'brief' | 'arena'
 let lab = createChallengeLab(currentChallengeId);
 let selected = 2;
 let linkMode = false;
@@ -23,6 +32,8 @@ let playing = false;
 let active = null;
 let frame = 0;
 let lastReport = null;
+let lastSuite = null;
+let rampRunning = false;
 let ollamaState = { online: false, model: null, models: [] };
 let aiAbort = null;
 
@@ -30,14 +41,108 @@ const el = (tag, value) => Object.assign(document.createElement(tag), { textCont
 const name = (node) => (node ? `${types[node.type][0]} #${node.id}` : '');
 const get = (id) => lab.nodes.find((node) => node.id === id);
 const getChallenge = () => CHALLENGES.find((c) => c.id === currentChallengeId) || CHALLENGES[0];
-const editable = () => !iterator;
+const editable = () => !iterator && !rampRunning;
 const say = (message) => {
   hint.textContent = message;
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Populate Challenge selector
+// Populate Arena Challenge Dropdown
 for (const c of CHALLENGES) {
   $('challenge').append(new Option(`${c.title} (${c.difficulty})`, c.id));
+}
+
+function buildSpecsHtml(container, ch) {
+  container.replaceChildren();
+  const pills = [
+    ['Peak Traffic', `${ch.workload.rps.toLocaleString()} RPS`],
+    ['Mix', `${Math.round(ch.workload.readRatio * 100)}% R / ${Math.round((1 - ch.workload.readRatio) * 100)}% W`],
+    ...(ch.workload.botRatio ? [['Bot Flood', `${Math.round(ch.workload.botRatio * 100)}%`]] : []),
+    ['p95 SLA', `≤ ${ch.targets.maxP95Ms} ms`],
+    ['Max Error', `≤ ${ch.targets.maxErrorPct}%`],
+    ...(ch.targets.requireZeroSpof ? [['HA', 'Zero SPOF']] : []),
+    ...(ch.targets.requireAsync ? [['Async', 'Queue + Worker']] : []),
+    ['Budget', `≤ $${ch.targets.maxCostUsd}/mo`],
+  ];
+  for (const [k, v] of pills) {
+    const s = document.createElement('span');
+    s.className = 'spec-chip';
+    s.innerHTML = `${k}: <strong>${v}</strong>`;
+    container.append(s);
+  }
+}
+
+function renderBrief() {
+  const picker = $('briefPicker');
+  picker.replaceChildren();
+  for (const c of CHALLENGES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `brief-tab ${c.id === currentChallengeId ? 'is-active' : ''}`;
+    btn.append(
+      el('strong', c.title),
+      el('small', `${c.difficulty} · Peak ${c.workload.rps.toLocaleString()} RPS · p95 ≤ ${c.targets.maxP95Ms} ms`)
+    );
+    btn.onclick = () => {
+      selectChallenge(c.id, false);
+    };
+    picker.append(btn);
+  }
+
+  const ch = getChallenge();
+  $('briefTitle').textContent = ch.title;
+  $('briefSummary').textContent = ch.summary;
+  $('briefDiff').textContent = `${ch.difficulty.toUpperCase()} · 4 TEST CASES`;
+  buildSpecsHtml($('briefSpecs'), ch);
+
+  const reqs = $('briefReqs');
+  reqs.replaceChildren();
+  for (const r of ch.requirements || []) reqs.append(el('li', r));
+
+  const casesEl = $('briefCases');
+  casesEl.replaceChildren();
+  for (const tc of buildTestCases(ch)) {
+    const li = document.createElement('li');
+    li.append(el('strong', tc.name), el('span', `${tc.rps.toLocaleString()} RPS`));
+    casesEl.append(li);
+  }
+
+  const hintsEl = $('briefHints');
+  hintsEl.replaceChildren();
+  for (const h of ch.hints || []) hintsEl.append(el('li', h));
+}
+
+function setScreen(mode) {
+  viewMode = mode;
+  const inArena = mode === 'arena';
+  $('briefView').hidden = inArena;
+  $('arenaView').hidden = !inArena;
+  $('toggleViewBtn').hidden = !inArena;
+  $('loadStarter').hidden = !inArena;
+  $('reset').hidden = !inArena;
+  if (inArena) {
+    requestAnimationFrame(() => {
+      camera();
+      render();
+    });
+  } else {
+    renderBrief();
+  }
+}
+
+function selectChallenge(id, stayInCurrentView = true) {
+  currentChallengeId = id;
+  $('challenge').value = id;
+  lab = createChallengeLab(id);
+  selected = lab.nodes[1]?.id || 1;
+  linkStart = null;
+  resetScoreUi();
+  buildSpecsHtml($('challengeSpecs'), getChallenge());
+  renderBrief();
+  renderTestCasesPlaceholder();
+  stop();
+  say(`Loaded "${getChallenge().title}". Drag components, connect nodes, then click ⚡ Run Test Suite.`);
+  if (!stayInCurrentView) renderBrief();
 }
 
 // Build Visual Draggable Component Palette
@@ -78,30 +183,8 @@ function buildPalette() {
   }
 }
 
-function renderChallengeMeta() {
-  const ch = getChallenge();
-  $('challengeDesc').textContent = ch.summary;
-  const specs = $('challengeSpecs');
-  specs.replaceChildren();
-  const pills = [
-    ['Traffic', `${ch.workload.rps.toLocaleString()} RPS`],
-    ['Mix', `${Math.round(ch.workload.readRatio * 100)}% R / ${Math.round((1 - ch.workload.readRatio) * 100)}% W`],
-    ...(ch.workload.botRatio ? [['Bot Flood', `${Math.round(ch.workload.botRatio * 100)}%`]] : []),
-    ['p95 SLA', `≤ ${ch.targets.maxP95Ms} ms`],
-    ['Max Error', `≤ ${ch.targets.maxErrorPct}%`],
-    ...(ch.targets.requireZeroSpof ? [['HA', 'Zero SPOF']] : []),
-    ...(ch.targets.requireAsync ? [['Async', 'Queue + Worker']] : []),
-    ['Budget', `≤ $${ch.targets.maxCostUsd}/mo`],
-  ];
-  for (const [k, v] of pills) {
-    const s = document.createElement('span');
-    s.className = 'spec-chip';
-    s.innerHTML = `${k}: <strong>${v}</strong>`;
-    specs.append(s);
-  }
-}
-
 function camera() {
+  if (!stage.clientWidth) return;
   scale = Math.min((stage.clientWidth - 22) / 1050, (stage.clientHeight - 46) / 850, 1.2);
   world.style.transform = `scale(${scale}) rotateX(${tilt}deg) rotateZ(${angle}deg)`;
   world.style.setProperty('--height', tilt ? '22px' : '0px');
@@ -133,6 +216,7 @@ function renderEdges() {
     path.setAttribute('d', `M ${a.x} ${a.y} L ${b.x - (b.x - a.x) * trim} ${b.y - (b.y - a.y) * trim}`);
     path.setAttribute('marker-end', 'url(#arrow)');
     path.classList.add('wire');
+    if (rampRunning) path.classList.add('active');
     if (active && ((active.from === from && active.to === to) || (active.from === to && active.to === from))) {
       path.classList.add('active');
     }
@@ -140,29 +224,34 @@ function renderEdges() {
   }
 }
 
-function render() {
+function render(chaosKilledId = null) {
   $('nodes').replaceChildren();
   for (const node of lab.nodes) {
     const [label, icon, color] = types[node.type];
     const stat = lastReport?.nodeStats?.[node.id];
+    const isDown = !node.up || chaosKilledId === node.id;
     const button = el('button', '');
     button.type = 'button';
     button.className = 'node';
     button.classList.toggle('selected', node.id === (linkStart ?? selected));
-    button.classList.toggle('offline', !node.up);
+    button.classList.toggle('offline', isDown);
     button.classList.toggle('active', active?.to === node.id);
 
-    if (stat && stat.cap > 0 && node.up) {
+    if (stat && stat.cap > 0 && !isDown) {
       if (stat.util > 100) button.classList.add('overloaded');
       else if (stat.util >= 75) button.classList.add('warm');
       else if (stat.rps > 0) button.classList.add('healthy-load');
     }
 
-    button.setAttribute('aria-label', `${name(node)} · ${node.up ? 'Online' : 'Offline'}`);
+    button.setAttribute('aria-label', `${name(node)} · ${isDown ? 'Offline' : 'Online'}`);
     button.style.cssText = `left:${node.x}px;top:${node.y}px;--accent:${color}`;
-    button.append(el('span', icon), el('strong', label), el('small', `#${node.id} · ${node.up ? 'Online' : 'Offline'}`));
+    button.append(
+      el('span', icon),
+      el('strong', label),
+      el('small', `#${node.id} · ${chaosKilledId === node.id ? 'CHAOS DOWN' : node.up ? 'Online' : 'Offline'}`)
+    );
 
-    if (stat && stat.cap > 0 && node.up) {
+    if (stat && stat.cap > 0 && !isDown) {
       const pill = el('div', stat.util > 100 ? `${stat.util}% HOT` : `${stat.util}%`);
       pill.className = `load-pill ${stat.util > 100 ? 'bad' : stat.util >= 75 ? 'warn' : 'ok'}`;
       button.append(pill);
@@ -198,7 +287,7 @@ function render() {
   inspect();
   for (const id of ['link', 'scenario', 'challenge', 'runLoad']) $(id).disabled = !editable();
   $('run').textContent = playing ? 'Pause' : iterator ? 'Resume' : 'Run Trace';
-  $('step').disabled = playing;
+  $('step').disabled = playing || rampRunning;
 }
 
 function selectNode(node) {
@@ -278,10 +367,40 @@ function addType(type, x = 480, y = 310) {
   render();
 }
 
-function renderScorecard(report) {
+function renderTestCasesPlaceholder() {
+  const list = $('testCasesList');
+  list.replaceChildren();
+  for (const tc of buildTestCases(getChallenge())) {
+    const li = document.createElement('li');
+    li.className = 'tc-item';
+    li.id = `tc-${tc.id}`;
+    const left = el('span', `○ ${tc.name}`);
+    const right = el('span', `${tc.rps.toLocaleString()} RPS`);
+    right.className = 'tc-item__meta';
+    li.append(left, right);
+    list.append(li);
+  }
+}
+
+function updateTestCaseRow(tcId, state, label, meta) {
+  const li = $(`tc-${tcId}`);
+  if (!li) return;
+  li.className = `tc-item ${state}`;
+  li.children[0].textContent = label;
+  li.children[1].textContent = meta;
+}
+
+function renderScorecard(report, suite) {
   const badge = $('verdictBadge');
-  badge.textContent = report.passed ? 'PASSED' : 'FAILED';
-  badge.className = `verdict ${report.passed ? 'pass' : 'fail'}`;
+  if (suite) {
+    badge.textContent = suite.allPassed
+      ? `ACCEPTED (${suite.passedCount}/${suite.totalCount})`
+      : `FAILED (${suite.passedCount}/${suite.totalCount})`;
+    badge.className = `verdict ${suite.allPassed ? 'pass' : 'fail'}`;
+  } else {
+    badge.textContent = report.passed ? 'PASSED' : 'FAILED';
+    badge.className = `verdict ${report.passed ? 'pass' : 'fail'}`;
+  }
 
   $('mRps').textContent = `${report.achievedRps.toLocaleString()} / ${report.targetRps.toLocaleString()}`;
   $('mLat').textContent = report.p95Ms >= 9999 ? 'TIMEOUT' : `${report.p95Ms} ms`;
@@ -301,15 +420,18 @@ function renderScorecard(report) {
   }
 }
 
-function buildRuleFallback(report) {
-  if (report.passed) {
-    return `PASSED — Your architecture absorbs ${report.targetRps.toLocaleString()} RPS at ${report.p95Ms} ms p95 with ${report.errorPct}% errors ($${report.totalCostUsd}/mo).\n\nNext challenge: click any Order API → Simulate Failure and re-run Load Test to prove your failover holds under pressure!`;
+function buildRuleFallback(report, suite) {
+  if (suite?.allPassed) {
+    return `ACCEPTED (${suite.passedCount}/${suite.totalCount} Test Cases) — Your architecture scaled cleanly from low traffic all the way through peak (${report.targetRps.toLocaleString()} RPS at ${report.p95Ms} ms p95, ${report.errorPct}% errors, $${report.totalCostUsd}/mo) and survived a 1-API chaos crash!`;
   }
+  const failStage = suite?.firstFailure
+    ? `First failed at ${suite.firstFailure.testCase.name} (${suite.firstFailure.testCase.rps.toLocaleString()} RPS).`
+    : '';
   const bullets = report.issues.map((i, idx) => `${idx + 1}. ${i}`).join('\n');
-  return `Detected ${report.issues.length} bottleneck(s):\n${bullets}\n\nTip: Drag missing components from the Component Palette, wire them using "Connect Nodes", and click ⚡ Run Load Test again.`;
+  return `${failStage}\n\nDetected ${report.issues.length} bottleneck(s) at Peak:\n${bullets}\n\nTip: Drag missing components from the palette, wire them via "Connect Nodes", and re-run ⚡ Run Test Suite.`;
 }
 
-async function runAiArchitect(report) {
+async function runAiArchitect(report, suite) {
   if (aiAbort) aiAbort.abort();
   aiAbort = new AbortController();
 
@@ -319,12 +441,12 @@ async function runAiArchitect(report) {
 
   if (!ollamaState.online || !ollamaState.model) {
     metaEl.textContent = 'Instant Architecture Coach (Local Ollama offline — start Ollama to enable Qwen4 AI)';
-    feedbackEl.textContent = buildRuleFallback(report);
+    feedbackEl.textContent = buildRuleFallback(report, suite);
     return;
   }
 
   metaEl.textContent = `Streaming Staff Engineer review from local Ollama (${ollamaState.model})...`;
-  feedbackEl.textContent = buildRuleFallback(report) + '\n\n⏳ Waiting for Qwen4 deep review...';
+  feedbackEl.textContent = buildRuleFallback(report, suite) + '\n\n⏳ Waiting for Qwen4 deep review...';
 
   try {
     let started = false;
@@ -333,6 +455,7 @@ async function runAiArchitect(report) {
       challenge: ch,
       lab,
       report,
+      suite,
       signal: aiAbort.signal,
       onToken: (text) => {
         if (!started) {
@@ -347,26 +470,79 @@ async function runAiArchitect(report) {
   } catch (err) {
     if (err.name === 'AbortError') return;
     metaEl.textContent = `Ollama error (${err.message}) — showing deterministic diagnosis`;
-    feedbackEl.textContent = buildRuleFallback(report);
+    feedbackEl.textContent = buildRuleFallback(report, suite);
   }
 }
 
-function runLoadTest() {
+/**
+ * Animated LeetCode-Style Progressive Ramp-Up Test Runner (Low → Growth → Peak → Chaos)
+ */
+async function runProgressiveTestSuite() {
+  if (rampRunning) return;
   stop();
+  rampRunning = true;
+  if (aiAbort) aiAbort.abort();
+
   const ch = getChallenge();
-  const report = evaluateLoadTest(lab, ch);
-  lastReport = report;
-  renderScorecard(report);
-  render();
+  const cases = buildTestCases(ch);
+  renderTestCasesPlaceholder();
+  $('verdictBadge').textContent = 'RUNNING...';
+  $('verdictBadge').className = 'verdict';
+  const banner = $('rampBanner');
+  banner.hidden = false;
+
+  const results = [];
+  for (let i = 0; i < cases.length; i++) {
+    const tc = cases[i];
+    banner.textContent = `⚡ Ramping Traffic [${i + 1}/${cases.length}]: ${tc.name} — ${tc.rps.toLocaleString()} RPS`;
+    updateTestCaseRow(tc.id, 'running', `◌ ${tc.name}`, 'Running...');
+    say(`Testing ${tc.name} (${tc.rps.toLocaleString()} RPS)...`);
+
+    const res = evaluateTestCase(lab, ch, tc);
+    results.push(res);
+    lastReport = res.report;
+    render(res.killedApiId);
+
+    await sleep(620);
+
+    const statusIcon = res.passed ? '✓' : '✗';
+    const metaText = res.report.p95Ms >= 9999
+      ? 'OUTAGE · 100% err'
+      : `${res.report.p95Ms} ms · ${res.report.errorPct}% err`;
+    updateTestCaseRow(tc.id, res.passed ? 'pass' : 'fail', `${statusIcon} ${tc.name}`, metaText);
+  }
+
+  rampRunning = false;
+  banner.hidden = true;
+
+  const passedCount = results.filter((r) => r.passed).length;
+  const firstFailure = results.find((r) => !r.passed) || null;
+  const peakResult = results.find((r) => r.testCase.id === 'peak') || results[results.length - 1];
+
+  const suite = {
+    allPassed: passedCount === results.length,
+    passedCount,
+    totalCount: results.length,
+    firstFailure,
+    peakReport: peakResult.report,
+    results,
+  };
+
+  lastSuite = suite;
+  lastReport = peakResult.report;
+  renderScorecard(peakResult.report, suite);
+  render(null);
+
   say(
-    report.passed
-      ? `🎉 PASSED ${ch.title}! (${report.p95Ms} ms p95 · ${report.errorPct}% errors)`
-      : `⚠ FAILED ${ch.title}: ${report.overloaded.length} overloaded node(s), ${report.p95Ms} ms p95. Check AI Architect Feedback →`
+    suite.allPassed
+      ? `🎉 ACCEPTED (${passedCount}/${results.length})! Passed Low → Growth → Peak → Chaos Failover.`
+      : `⚠ FAILED (${passedCount}/${results.length} passed) — First broke at ${firstFailure.testCase.name}. Check AI Architect Feedback →`
   );
-  runAiArchitect(report);
+
+  runAiArchitect(peakResult.report, suite);
 }
 
-// Single-request packet tracer (kept intact)
+// Legacy Single-Request Packet Tracer
 function animate(event) {
   cancelAnimationFrame(frame);
   const from = get(event.from);
@@ -432,6 +608,7 @@ function stop() {
 
 function resetScoreUi() {
   lastReport = null;
+  lastSuite = null;
   if (aiAbort) aiAbort.abort();
   $('verdictBadge').textContent = 'NOT RUN';
   $('verdictBadge').className = 'verdict';
@@ -441,28 +618,25 @@ function resetScoreUi() {
   $('mCost').textContent = '—';
   $('checklist').replaceChildren();
   $('aiFeedback').textContent = '';
-  $('aiMeta').textContent = 'Drag components, connect nodes, then click ⚡ Run Load Test to receive AI Architect feedback.';
+  $('aiMeta').textContent = 'Click ⚡ Run Test Suite to ramp traffic from low to peak and get live Ollama feedback.';
 }
 
 // Event Wiring
+$('startChallengeBtn').onclick = () => {
+  setScreen('arena');
+  say(`Challenge started: "${getChallenge().title}". Drag components, connect nodes, then click ⚡ Run Test Suite.`);
+};
+
+$('toggleViewBtn').onclick = () => {
+  setScreen(viewMode === 'arena' ? 'brief' : 'arena');
+};
+
 $('challenge').onchange = () => {
-  currentChallengeId = $('challenge').value;
-  lab = createChallengeLab(currentChallengeId);
-  selected = lab.nodes[1]?.id || 1;
-  linkStart = null;
-  resetScoreUi();
-  renderChallengeMeta();
-  stop();
-  say(`Loaded challenge "${getChallenge().title}". Scale this starter topology to pass all SLA targets!`);
+  selectChallenge($('challenge').value, true);
 };
 
 $('loadStarter').onclick = () => {
-  lab = createChallengeLab(currentChallengeId);
-  selected = lab.nodes[1]?.id || 1;
-  linkStart = null;
-  resetScoreUi();
-  stop();
-  say(`Reset to minimal starter topology for "${getChallenge().title}".`);
+  selectChallenge(currentChallengeId, true);
 };
 
 $('reset').onclick = () => {
@@ -470,14 +644,15 @@ $('reset').onclick = () => {
   selected = 3;
   linkStart = null;
   resetScoreUi();
+  renderTestCasesPlaceholder();
   stop();
-  say('Loaded full 8-node reference topology. Try running ⚡ Run Load Test!');
+  say('Loaded 8-node reference topology. Click ⚡ Run Test Suite to test it across all 4 stages!');
 };
 
-$('runLoad').onclick = runLoadTest;
+$('runLoad').onclick = runProgressiveTestSuite;
 $('askAi').onclick = () => {
-  if (!lastReport) runLoadTest();
-  else runAiArchitect(lastReport);
+  if (!lastReport) runProgressiveTestSuite();
+  else runAiArchitect(lastReport, lastSuite);
 };
 
 $('run').onclick = () => {
@@ -524,14 +699,12 @@ stage.ondrop = (event) => {
 
 new ResizeObserver(camera).observe(stage);
 
-// Apply optional URL context (?scenario=read|order|retry&hint=...)
+// Apply optional URL context
 const params = new URLSearchParams(window.location.search);
 const presetScenario = params.get('scenario');
 if (presetScenario && ['read', 'order', 'retry'].includes(presetScenario)) {
   $('scenario').value = presetScenario;
 }
-const presetHint = params.get('hint');
-if (presetHint) say(presetHint);
 
 // Probe Local Ollama on boot
 detectOllama().then((info) => {
@@ -547,6 +720,7 @@ detectOllama().then((info) => {
 });
 
 buildPalette();
-renderChallengeMeta();
-camera();
-render();
+buildSpecsHtml($('challengeSpecs'), getChallenge());
+renderBrief();
+renderTestCasesPlaceholder();
+setScreen('brief');
