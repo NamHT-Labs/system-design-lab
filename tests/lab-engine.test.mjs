@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLab, simulate } from '../public/lab/engine.mjs';
+import { CHALLENGES, createChallengeLab, createLab, evaluateLoadTest, simulate } from '../public/lab/engine.mjs';
 
 function runScenario(lab, scenario, key) {
   return [...simulate(lab, scenario, key)];
@@ -45,4 +45,45 @@ test('Outbox preserves event when Message Queue is offline', () => {
   assert.equal(lab.orderCount, 1);
   assert.equal(lab.outbox.length, 1);
   assert.ok(events.some((e) => e.message.includes('Outbox retains event')));
+});
+
+
+test('Load Test detects bottlenecks on minimal starter topology for flash-sale', () => {
+  const ch = CHALLENGES.find((c) => c.id === 'flash-sale');
+  const lab = createChallengeLab('flash-sale');
+  const report = evaluateLoadTest(lab, ch);
+  assert.equal(report.passed, false);
+  assert.ok(report.overloaded.length >= 2, 'Starter API and DB should both be overloaded');
+  assert.ok(report.spofs.length >= 1, 'Starter topology should flag SPOF');
+  assert.ok(report.errorPct > 0);
+});
+
+test('Load Test passes when learner scales topology with CDN, LB, 3 APIs, Cache, 2 DBs, Queue & Worker', () => {
+  const ch = CHALLENGES.find((c) => c.id === 'flash-sale');
+  const lab = {
+    nodes: [
+      { id: 1, type: 'client', x: 80, y: 300, up: true },
+      { id: 2, type: 'cdn', x: 200, y: 300, up: true },
+      { id: 3, type: 'lb', x: 340, y: 300, up: true },
+      { id: 4, type: 'api', x: 500, y: 150, up: true },
+      { id: 5, type: 'api', x: 500, y: 300, up: true },
+      { id: 6, type: 'api', x: 500, y: 450, up: true },
+      { id: 7, type: 'cache', x: 680, y: 150, up: true },
+      { id: 8, type: 'db', x: 680, y: 300, up: true },
+      { id: 9, type: 'db', x: 680, y: 420, up: true },
+      { id: 10, type: 'queue', x: 820, y: 300, up: true },
+      { id: 11, type: 'worker', x: 900, y: 300, up: true },
+    ],
+    edges: [
+      [1, 2], [2, 3],
+      [3, 4], [3, 5], [3, 6],
+      [4, 7], [5, 7], [6, 7],
+      [4, 8], [5, 8], [6, 9],
+      [8, 10], [10, 11],
+    ],
+  };
+  const report = evaluateLoadTest(lab, ch);
+  assert.equal(report.passed, true, `Expected PASS, got issues: ${report.issues.join('; ')}`);
+  assert.equal(report.errorPct, 0);
+  assert.ok(report.p95Ms <= ch.targets.maxP95Ms);
 });

@@ -14,24 +14,37 @@
       <b class="logo">⬡</b>
       <div>
         <strong>Code to Scale Lab</strong>
-        <small>Interactive Architecture Simulator</small>
+        <small>Drag-and-Drop Load Test Arena &amp; Local AI Architect</small>
       </div>
     </div>
-    <button id="reset">Reset Topology</button>
+    <div class="header-right">
+      <span id="ollamaStatus" class="ollama-pill" title="Local Ollama AI status">○ Checking Ollama...</span>
+      <button id="loadStarter" title="Reset to minimal starter topology for this challenge">Start Challenge Blank</button>
+      <button id="reset">Reset Full Demo</button>
+    </div>
   </header>
+
   <main>
     <section class="workspace">
-      <div class="toolbar">
-        <div>
-          <h1>Order Flow Architecture</h1>
-          <p>Drag nodes to arrange. Click any node to inspect its role or simulate failure.</p>
+      <!-- Challenge Mission & Auto Workload Bar -->
+      <div class="challenge-bar">
+        <div class="challenge-bar__top">
+          <div class="challenge-picker">
+            <label for="challenge">Challenge</label>
+            <select id="challenge" name="challenge"></select>
+          </div>
+          <div class="controls">
+            <button class="primary" id="runLoad">⚡ Run Load Test</button>
+            <button id="link" aria-pressed="false">Connect Nodes</button>
+            <button id="rotate">Rotate</button>
+            <button id="view" aria-pressed="true">3D</button>
+          </div>
         </div>
-        <div class="controls">
-          <button id="link" aria-pressed="false">Connect Nodes</button>
-          <button id="rotate">Rotate View</button>
-          <button id="view" aria-pressed="true">3D</button>
-        </div>
+        <p id="challengeDesc" class="challenge-desc"></p>
+        <div id="challengeSpecs" class="challenge-specs"></div>
       </div>
+
+      <!-- 3D / 2D Interactive Canvas -->
       <div id="stage" aria-label="Architecture diagram">
         <div id="world">
           <svg id="wires" width="960" height="620" aria-hidden="true">
@@ -45,39 +58,70 @@
           </svg>
           <div id="nodes"></div>
         </div>
-        <div id="hint" role="status">Ready to run simulation</div>
+        <div id="hint" role="status">Drag components from the palette below, connect nodes, then click ⚡ Run Load Test.</div>
       </div>
-      <div class="shelf">
-        <label for="component">Component</label>
-        <select id="component" name="component"></select>
-        <button id="add">Add to Canvas</button>
-        <small>Drag "Add to Canvas" onto the stage or click to add.</small>
+
+      <!-- Draggable Component Palette -->
+      <div class="palette-wrap">
+        <div class="palette-head">
+          <strong>Component Palette</strong>
+          <small>Drag any component onto the 3D stage (or click to add), then use <b>Connect Nodes</b> to wire it up.</small>
+        </div>
+        <div id="palette" class="palette"></div>
       </div>
     </section>
+
     <aside>
-      <section class="panel">
-        <h2>Request Simulation</h2>
-        <label for="scenario">Scenario</label>
-        <select id="scenario" name="scenario">
-          <option value="read">GET · View Product</option>
-          <option value="order">POST · Place Order</option>
-          <option value="retry">POST · Timeout &amp; Retry</option>
-        </select>
-        <div class="actions">
-          <button class="primary" id="run">Run Simulation</button>
-          <button id="step">Step</button>
-          <button id="clear">Stop / Clear</button>
+      <!-- Load Test Scorecard -->
+      <section class="panel" id="scorePanel">
+        <div class="panel-head">
+          <h2>Load Test Scorecard</h2>
+          <span id="verdictBadge" class="verdict">NOT RUN</span>
         </div>
-        <div id="summary" role="status">No request run yet</div>
+        <div id="scoreMetrics" class="score-grid">
+          <div class="score-kpi"><small>ACHIEVED RPS</small><strong id="mRps">—</strong></div>
+          <div class="score-kpi"><small>P95 LATENCY</small><strong id="mLat">—</strong></div>
+          <div class="score-kpi"><small>ERROR RATE</small><strong id="mErr">—</strong></div>
+          <div class="score-kpi"><small>EST. COST</small><strong id="mCost">—</strong></div>
+        </div>
+        <ul id="checklist" class="checklist"></ul>
       </section>
+
+      <!-- Local Ollama AI Architect Coach -->
+      <section class="panel ai-panel">
+        <div class="panel-head">
+          <h2>AI Architect Feedback</h2>
+          <button id="askAi" class="mini-btn" title="Re-analyze current topology with local Ollama">↻ Analyze</button>
+        </div>
+        <div id="aiMeta" class="ai-meta">Run a Load Test to get bottleneck analysis &amp; improvement steps from local Ollama.</div>
+        <div id="aiFeedback" class="ai-body"></div>
+      </section>
+
+      <!-- Component Inspector -->
       <section class="panel">
         <h2 id="nodeTitle">Component Inspector</h2>
         <div id="inspector"></div>
       </section>
-      <section class="panel trace">
-        <h2>Request Trace Log</h2>
-        <ol id="log" aria-live="polite"></ol>
-      </section>
+
+      <!-- Single Request Trace (Legacy / Deep Trace) -->
+      <details class="panel trace">
+        <summary>Single Request Packet Trace (GET / POST / Retry)</summary>
+        <div class="trace-body">
+          <label for="scenario">Scenario</label>
+          <select id="scenario" name="scenario">
+            <option value="read">GET · View Product</option>
+            <option value="order">POST · Place Order</option>
+            <option value="retry">POST · Timeout &amp; Retry</option>
+          </select>
+          <div class="actions">
+            <button class="primary" id="run">Run Trace</button>
+            <button id="step">Step</button>
+            <button id="clear">Stop / Clear</button>
+          </div>
+          <div id="summary" role="status">No request run yet</div>
+          <ol id="log" aria-live="polite"></ol>
+        </div>
+      </details>
     </aside>
   </main>
 </body>
