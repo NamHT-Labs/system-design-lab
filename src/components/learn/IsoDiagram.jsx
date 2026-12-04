@@ -266,32 +266,35 @@ function IsoBlock({ node, dark, selected, onSelect }) {
       )}
 
       {/* Top status/CPU badge */}
-      {badge && (
-        <g transform="translate(0, -40)">
-          <rect
-            x="-42"
-            y="-11"
-            width="84"
-            height="22"
-            rx="11"
-            fill="var(--sheet)"
-            stroke="var(--ink)"
-            strokeWidth="1.3"
-          />
-          <circle cx="-30" cy="0" r="3.8" fill={pillColor} />
-          <text
-            x="6"
-            y="4"
-            textAnchor="middle"
-            fontSize="10.8"
-            fontWeight="800"
-            fill="var(--ink)"
-            fontFamily="var(--font-mono)"
-          >
-            {badge}
-          </text>
-        </g>
-      )}
+      {badge && (() => {
+        const badgeW = Math.max(84, badge.length * 7.1 + 28);
+        return (
+          <g transform="translate(0, -40)">
+            <rect
+              x={-badgeW / 2}
+              y="-11"
+              width={badgeW}
+              height="22"
+              rx="11"
+              fill="var(--sheet)"
+              stroke="var(--ink)"
+              strokeWidth="1.3"
+            />
+            <circle cx={-badgeW / 2 + 11} cy="0" r="3.6" fill={pillColor} />
+            <text
+              x="6"
+              y="4"
+              textAnchor="middle"
+              fontSize="10.4"
+              fontWeight="800"
+              fill="var(--ink)"
+              fontFamily="var(--font-mono)"
+            >
+              {badge}
+            </text>
+          </g>
+        );
+      })()}
 
       {/* Optional red alert pill above badge */}
       {alert && (
@@ -326,6 +329,8 @@ function IsoBlock({ node, dark, selected, onSelect }) {
 export default function IsoDiagram({
   nodes = [],
   edges = [],
+  zones = [],
+  viewBox = '0 0 820 460',
   dark = false,
   paused = false,
   replayKey = 0,
@@ -355,7 +360,7 @@ export default function IsoDiagram({
       {/* Main Isometric Architecture SVG */}
       <svg
         className="stage__svg"
-        viewBox="0 0 820 460"
+        viewBox={viewBox}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Isometric architecture diagram"
@@ -392,6 +397,34 @@ export default function IsoDiagram({
             <path d="M0 1 L7 4 L0 7 Z" fill="#4caf50" />
           </marker>
         </defs>
+
+        {/* Optional Architectural Layer Zones */}
+        {zones.map((z, i) => (
+          <g key={`zone-${i}`}>
+            <rect
+              x={z.x}
+              y={z.y}
+              width={z.w}
+              height={z.h}
+              rx="14"
+              fill={dark ? 'rgba(34, 211, 238, 0.035)' : 'rgba(2, 132, 199, 0.04)'}
+              stroke={dark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(15, 23, 42, 0.16)'}
+              strokeWidth="1.2"
+              strokeDasharray="6 5"
+            />
+            <text
+              x={z.x + 12}
+              y={z.y + 18}
+              fontSize="10"
+              fontWeight="800"
+              letterSpacing="0.08em"
+              fill="var(--brand-cyan)"
+              fontFamily="var(--font-mono)"
+            >
+              {z.label}
+            </text>
+          </g>
+        ))}
 
         {/* Directed Edges & Animated Request Particles */}
         {edges.map((edge, idx) => {
