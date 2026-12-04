@@ -2,6 +2,7 @@ import {
   types,
   CHALLENGES,
   CHALLENGE_CATEGORIES,
+  getDomainNodeInfo,
   createLab,
   createChallengeLab,
   simulate,
@@ -89,7 +90,8 @@ let ollamaState = { online: false, model: null, models: [] };
 let aiAbort = null;
 
 const el = (tag, value) => Object.assign(document.createElement(tag), { textContent: value });
-const name = (node) => (node ? `${types[node.type][0]} #${node.id}` : '');
+const nodeInfo = (type) => getDomainNodeInfo(type, getChallenge().category, types);
+const name = (node) => (node ? `${nodeInfo(node.type)?.label || node.type} #${node.id}` : '');
 const get = (id) => lab.nodes.find((node) => node.id === id);
 const getChallenge = () => CHALLENGES.find((c) => c.id === currentChallengeId) || CHALLENGES[0];
 const editable = () => !iterator && !rampRunning;
@@ -228,6 +230,7 @@ function selectChallenge(id, stayInCurrentView = true, forceClear = false) {
   selected = null;
   linkStart = null;
   resetScoreUi();
+  buildPalette();
   buildSpecsHtml($('challengeSpecs'), getChallenge());
   renderBrief();
   renderTestCasesPlaceholder();
@@ -244,13 +247,15 @@ function selectChallenge(id, stayInCurrentView = true, forceClear = false) {
 function buildPalette() {
   const pal = $('palette');
   pal.replaceChildren();
-  for (const [type, [label, icon, color, , cap, cost]] of Object.entries(types)) {
+  const ch = getChallenge();
+  for (const type of Object.keys(types)) {
+    const { label, icon, color, desc, cap, cost } = getDomainNodeInfo(type, ch.category, types);
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'pal-chip';
     chip.draggable = true;
     chip.style.setProperty('--chip-color', color);
-    chip.title = `${label} — ${cap ? `${(cap / 1000).toFixed(cap < 10000 ? 1 : 0)}k RPS · $${cost}/mo` : 'Traffic Source'}. Drag onto canvas or click to add.`;
+    chip.title = `${label} — ${desc} (${cap ? `${(cap / 1000).toFixed(cap < 10000 ? 1 : 0)}k RPS · $${cost}/mo` : 'Traffic Source'}). Drag onto canvas or click to add.`;
 
     const ic = el('span', icon);
     ic.className = 'pal-chip__icon';
@@ -429,7 +434,7 @@ function render(chaosKilledId = null) {
   $('emptyPrompt').hidden = lab.nodes.length > 0;
   $('nodes').replaceChildren();
   for (const node of lab.nodes) {
-    const [label, icon, color] = types[node.type];
+    const { label, icon, color } = nodeInfo(node.type);
     const stat = lastReport?.nodeStats?.[node.id];
     const isDown = !node.up || chaosKilledId === node.id;
     const button = el('button', '');
@@ -564,7 +569,7 @@ function inspect() {
     box.append(el('p', 'Select any node on the 3D canvas to inspect capacity, connections, or simulate failure.'));
     return;
   }
-  const [, , , desc, cap, cost] = types[node.type];
+  const { desc, cap, cost } = nodeInfo(node.type);
   const stat = lastReport?.nodeStats?.[node.id];
   const statLine = cap
     ? `Capacity: ${cap.toLocaleString()} RPS · Cost: $${cost}/mo${stat ? ` · Live Load: ${stat.rps.toLocaleString()} RPS (${stat.util}%)` : ''}`

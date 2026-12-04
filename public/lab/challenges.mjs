@@ -420,3 +420,99 @@ export const CHALLENGES = [
     ],
   },
 ];
+
+
+/**
+ * Domain-specific component naming & roles per Challenge Category.
+ * Underlying capacity/cost physics stay consistent while each company problem
+ * presents authentic production components (e.g. Waiting Room & Redis Stock for E-Commerce,
+ * Feature Store & Ledger SQL for Fintech, TPM Limiter & Vector Cache for AI & APIs).
+ */
+export const DOMAIN_PROFILES = {
+  'E-Commerce': {
+    client: { label: 'Shoppers', desc: 'Millions of buyers browsing deals and clicking Checkout simultaneously.' },
+    cdn: { label: 'Catalog CDN', desc: 'Caches product pages, images, and static inventory metadata at edge PoPs (~55% read offload).' },
+    ratelimit: { label: 'Waiting Room', desc: 'Virtual waiting room & bot shield throttling scalpers during flash drops.' },
+    lb: { label: 'Edge LB', desc: 'Distributes shopper traffic evenly across stateless Checkout API pods.' },
+    api: { label: 'Checkout API', desc: 'Stateless e-commerce API (6,000 RPS) validating carts and inventory holds.' },
+    cache: { label: 'Redis Stock', desc: 'In-memory Redis cluster (80,000 RPS) for atomic stock counters and hot SKU reads.' },
+    db: { label: 'Orders SQL', desc: 'Primary transactional SQL database (5,500 RPS) storing confirmed orders and payments.' },
+    replica: { label: 'Catalog Replica', desc: 'Read Replica (10,000 read RPS) serving uncached catalog searches.' },
+    queue: { label: 'Order Kafka', desc: 'Durable event stream decoupling order confirmation & shipping notifications.' },
+    worker: { label: 'Fulfill Worker', desc: 'Async worker sending order emails, invoices, and warehouse webhooks.' },
+  },
+  Fintech: {
+    client: { label: 'Card / POS', desc: 'Payment terminals, mobile wallets, and checkout gateways submitting transactions.' },
+    cdn: { label: 'Static Edge', desc: 'Caches static merchant configs and public pricing/ticker endpoints at edge.' },
+    ratelimit: { label: 'Fraud WAF', desc: 'Blocks abusive card-testing bots and HFT scrapers before hitting Risk/Ledger APIs.' },
+    lb: { label: 'Payment GW', desc: 'High-availability L7 Payment Gateway routing transactions with zero SPOF.' },
+    api: { label: 'Ledger / Risk API', desc: 'Stateless payment & fraud scoring service (6,000 RPS) with strict p95 SLA.' },
+    cache: { label: 'Feature Store', desc: 'Sub-5ms online Redis Feature Store (80,000 RPS) for velocity & balance lookups.' },
+    db: { label: 'Ledger SQL', desc: 'ACID-compliant Primary Ledger DB (5,500 RPS) recording double-entry transactions.' },
+    replica: { label: 'Audit Replica', desc: 'Read Replica (10,000 read RPS) serving compliance & statement queries.' },
+    queue: { label: 'Tx Event Bus', desc: 'Durable Kafka bus streaming committed transactions for settlement & receipts.' },
+    worker: { label: 'Settlement Worker', desc: 'Async consumer handling bank settlement, SMS alerts, and receipt webhooks.' },
+  },
+  'Social & Media': {
+    client: { label: 'Viewers', desc: 'Global users scrolling feeds, reading breaking news, or starting video playback.' },
+    cdn: { label: 'Media CDN', desc: 'Global edge CDN absorbing ~55% of viral feed, article, and thumbnail reads at 8 ms.' },
+    ratelimit: { label: 'Abuse Shield', desc: 'Protects social & media endpoints from spam bots and scraping spikes.' },
+    lb: { label: 'Edge Router', desc: 'Distributes massive viewer traffic evenly across stateless Feed/Metadata APIs.' },
+    api: { label: 'Feed / Meta API', desc: 'Stateless feed ranking & video metadata service (6,000 RPS).' },
+    cache: { label: 'Timeline Cache', desc: 'High-throughput Redis cluster (80,000 RPS) caching hot timelines and video metadata.' },
+    db: { label: 'Social DB', desc: 'Primary database (5,500 RPS) storing posts, comments, and video records.' },
+    replica: { label: 'Read Replica', desc: 'SQL Read Replica (10,000 read RPS) absorbing uncached feed queries.' },
+    queue: { label: 'Fanout Kafka', desc: 'Event stream buffering async timeline fanout and view-counter increments.' },
+    worker: { label: 'Analytics Worker', desc: 'Background consumer aggregating view counts, trending ranks, and push alerts.' },
+  },
+  'AI & APIs': {
+    client: { label: 'AI SDK / Apps', desc: 'Enterprise apps, AI agents, and developer webhooks calling your public API.' },
+    cdn: { label: 'Edge Cache', desc: 'Caches static docs, public model configs, and deterministic GET responses at edge.' },
+    ratelimit: { label: 'TPM Limiter', desc: 'Token-Per-Minute (TPM) & bot quota enforcer protecting expensive downstream compute.' },
+    lb: { label: 'LLM Router', desc: 'Adaptive API/Model Router balancing traffic across healthy stateless gateways.' },
+    api: { label: 'Gateway API', desc: 'Stateless AI proxy / webhook ingestion service (6,000 RPS).' },
+    cache: { label: 'Vector Cache', desc: 'Semantic Vector & Response Cache (80,000 RPS) cutting duplicate inference calls by ~80%.' },
+    db: { label: 'Metadata DB', desc: 'Primary SQL store (5,500 RPS) for API keys, tenant quotas, and webhook logs.' },
+    replica: { label: 'Read Replica', desc: 'Read Replica (10,000 read RPS) serving dashboard usage lookups.' },
+    queue: { label: 'Usage Kafka', desc: 'Durable stream decoupling token billing metering and outbound webhook retries.' },
+    worker: { label: 'Billing / Hook Worker', desc: 'Async worker reconciling token spend and delivering retried webhooks.' },
+  },
+  'SaaS & Mobility': {
+    client: { label: 'Drivers / Users', desc: 'Mobile drivers streaming GPS pings, riders requesting ETAs, and SaaS dashboards.' },
+    cdn: { label: 'Asset CDN', desc: 'Caches static map tiles, restaurant menus, and dashboard bundles at edge.' },
+    ratelimit: { label: 'Tenant Guard', desc: 'Per-tenant rate limiter preventing noisy neighbors from starving shared clusters.' },
+    lb: { label: 'Dispatch LB', desc: 'Geo-aware Load Balancer distributing live requests across stateless APIs.' },
+    api: { label: 'Dispatch / Query API', desc: 'Stateless matching, ordering, or analytics query service (6,000 RPS).' },
+    cache: { label: 'Geo / Query Cache', desc: 'In-memory Redis cluster (80,000 RPS) for live driver locations & 30s chart cache.' },
+    db: { label: 'Trips / Core DB', desc: 'Primary database (5,500 RPS) storing active rides, orders, and tenant data.' },
+    replica: { label: 'OLAP Replica', desc: 'Read Replica (10,000 read RPS) offloading heavy analytics & menu queries.' },
+    queue: { label: 'Event Stream', desc: 'Kafka stream buffering kitchen alerts, trip telemetry, and async ETL.' },
+    worker: { label: 'Alert / ETA Worker', desc: 'Background worker sending restaurant notifications and updating ETA models.' },
+  },
+  'Incidents & Security': {
+    client: { label: 'Users / IoT', desc: 'Legitimate users, reconnecting IoT vehicles, or mixed attack traffic.' },
+    cdn: { label: 'Edge Shield', desc: 'Absorbs static read bursts and protects origin during viral launches.' },
+    ratelimit: { label: 'DDoS / Bot WAF', desc: 'Edge WAF & Token-Bucket limiter dropping credential-stuffing and bot floods.' },
+    lb: { label: 'Ingress LB', desc: 'Multi-AZ Load Balancer eliminating single points of failure during outages.' },
+    api: { label: 'Auth / Ingest API', desc: 'Stateless authentication or telemetry ingestion service (6,000 RPS).' },
+    cache: { label: 'Session Cache', desc: 'Redis cluster (80,000 RPS) stopping cache stampedes & serving hot session reads.' },
+    db: { label: 'Core Store', desc: 'Primary database (5,500 RPS) storing user credentials or vehicle telemetry.' },
+    replica: { label: 'Read Replica', desc: 'Read Replica (10,000 read RPS) isolating read recovery queries from writes.' },
+    queue: { label: 'Ingest Buffer', desc: 'Elastic Kafka buffer absorbing IoT reconnect bursts without dropping writes.' },
+    worker: { label: 'ETL / Alert Worker', desc: 'Async consumer processing buffered telemetry and triggering security alerts.' },
+  },
+};
+
+export function getDomainNodeInfo(type, category, baseTypes) {
+  const base = baseTypes[type];
+  if (!base) return null;
+  const override = DOMAIN_PROFILES[category]?.[type];
+  return {
+    label: override?.label || base[0],
+    icon: base[1],
+    color: base[2],
+    desc: override?.desc || base[3],
+    cap: base[4],
+    cost: base[5],
+  };
+}

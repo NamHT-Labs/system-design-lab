@@ -1,4 +1,4 @@
-import { types } from './engine.mjs';
+import { types, getDomainNodeInfo } from './engine.mjs';
 
 const OLLAMA_BASE = 'http://127.0.0.1:11434';
 
@@ -33,7 +33,8 @@ export async function streamArchitectReview({ model, challenge, lab, report, sui
   const nodeList = lab.nodes
     .map((n) => {
       const stat = report.nodeStats[n.id];
-      return `- #${n.id} ${types[n.type]?.[0] || n.type} (${n.up ? 'Online' : 'Offline'}, ${stat?.rps || 0} RPS, ${stat?.util || 0}% load)`;
+      const info = getDomainNodeInfo(n.type, challenge.category, types);
+      return `- #${n.id} ${info?.label || n.type} (${n.up ? 'Online' : 'Offline'}, ${stat?.rps || 0} RPS, ${stat?.util || 0}% load)`;
     })
     .join('\n');
 

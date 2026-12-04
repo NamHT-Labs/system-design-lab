@@ -1,5 +1,5 @@
-import { CHALLENGES, CHALLENGE_CATEGORIES } from './challenges.mjs';
-export { CHALLENGES, CHALLENGE_CATEGORIES };
+import { CHALLENGES, CHALLENGE_CATEGORIES, DOMAIN_PROFILES, getDomainNodeInfo } from './challenges.mjs';
+export { CHALLENGES, CHALLENGE_CATEGORIES, DOMAIN_PROFILES, getDomainNodeInfo };
 
 export const types = {
   client: ['Client', '◈', '#38bdf8', 'Sends HTTP traffic and receives responses. Represents end-user browsers or mobile apps.', 0, 0],
