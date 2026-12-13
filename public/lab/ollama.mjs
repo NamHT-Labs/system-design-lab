@@ -5,11 +5,11 @@ const OLLAMA_BASE = 'http://127.0.0.1:11434';
 /**
  * Probe local Ollama daemon and pick qwen4 (or first available local model).
  */
-export async function detectOllama() {
+export async function detectOllama(lifecycleSignal) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
   try {
-    const res = await fetch(`${OLLAMA_BASE}/api/tags`, { signal: controller.signal });
+    const res = await fetch(`${OLLAMA_BASE}/api/tags`, { signal: lifecycleSignal ? AbortSignal.any([controller.signal, lifecycleSignal]) : controller.signal });
     if (!res.ok) return { online: false, model: null, models: [] };
     const data = await res.json();
     const models = (data.models || []).map((m) => m.name);
@@ -77,6 +77,14 @@ Respond concisely in English (max 160 words) using these exact 3 short bullet se
 2. **Exact Next Moves**: Specific components to drag onto the canvas and connect (e.g. "Add CDN Edge -> Load Balancer -> 3x Order API, connect API -> Redis Cache").
 3. **Production Trade-Off**: One sharp senior-level trade-off (cost, cache invalidation, replication lag, or failover).`;
 
+  return streamOllamaReview({
+    model, prompt, signal, onToken,
+    instruction: 'Be crisp, practical, and specific to the provided topology numbers. No fluff.',
+    maxTokens: 320,
+  });
+}
+
+export async function streamOllamaReview({ model, prompt, instruction, maxTokens = 650, signal, onToken }) {
   const res = await fetch(`${OLLAMA_BASE}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -85,9 +93,9 @@ Respond concisely in English (max 160 words) using these exact 3 short bullet se
       model,
       stream: true,
       think: false,
-      options: { temperature: 0.25, num_predict: 320 },
+      options: { temperature: 0.25, num_predict: maxTokens },
       messages: [
-        { role: 'system', content: 'Be crisp, practical, and specific to the provided topology numbers. No fluff.' },
+        { role: 'system', content: instruction },
         { role: 'user', content: prompt },
       ],
     }),
@@ -102,25 +110,34 @@ Respond concisely in English (max 160 words) using these exact 3 short bullet se
   let buffer = '';
   let full = '';
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const chunk = JSON.parse(line);
-        const token = chunk.message?.content || '';
-        if (token) {
-          full += token;
-          onToken(full);
-        }
-      } catch {
-        // ignore partial JSON fragments
-      }
+  function consume(line) {
+    if (!line.trim()) return;
+    const chunk = JSON.parse(line);
+    if (chunk.error) throw new Error(chunk.error);
+    if (chunk.message?.content) {
+      full += chunk.message.content;
+      onToken(full);
     }
   }
-  return full;
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) consume(line);
+    }
+    consume(buffer + decoder.decode());
+    if (!full.trim()) throw new Error('The model returned an empty review.');
+    return full;
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // The reader may already have been aborted.
+    }
+    reader.releaseLock();
+  }
 }

@@ -470,17 +470,40 @@ export function* simulate(lab, scenario, key) {
     yield event(null, null, 'At least one online Client node is required.', 0, 'error');
     return;
   }
+  const findIngress = () => {
+    const paths = [[client]];
+    const visited = new Set([client.id]);
+    for (const path of paths) {
+      const last = path.at(-1);
+      const endpoint = targets(last, 'lb')[0] || targets(last, 'api')[0];
+      if (endpoint) return [...path, endpoint];
+
+      for (const edge of [...targets(last, 'cdn'), ...targets(last, 'ratelimit')]) {
+        if (visited.has(edge.id)) continue;
+        visited.add(edge.id);
+        paths.push([...path, edge]);
+      }
+    }
+    return null;
+  };
   const read = scenario === 'read';
+  const ingress = findIngress();
+  if (!ingress) {
+    yield event(client, client, '503 · Client has no route to an online Load Balancer or API.', 0, 'error');
+    return;
+  }
+  const endpoint = ingress.at(-1);
+  const lb = endpoint.type === 'lb' ? endpoint : null;
+  const responseMs = (lb ? 12 : 8) + (ingress.length - 2) * 4;
+
   for (let attempt = 0; attempt < (scenario === 'retry' ? 2 : 1); attempt++) {
     const start = lab.clock;
-    const lb = targets(client, 'lb')[0];
-    const first = lb || targets(client, 'api')[0];
-    if (!first) {
-      yield event(client, client, '503 · Client has no route to an online Load Balancer or API.', 0, 'error');
-      return;
+    const request = read ? 'GET /products/42' : `POST /orders · Idempotency-Key: ${key}`;
+    yield event(client, ingress[1], request, 12);
+    for (let index = 1; index < ingress.length - 1; index++) {
+      yield event(ingress[index], ingress[index + 1], 'Edge forwards request.', 4);
     }
-    yield event(client, first, read ? 'GET /products/42' : `POST /orders · Idempotency-Key: ${key}`, 12);
-    const apis = lb ? targets(lb, 'api') : [first];
+    const apis = lb ? targets(lb, 'api') : [endpoint];
     if (!apis.length) {
       yield event(lb, client, '503 · Load Balancer has no healthy Order APIs.', 5, 'error');
       return;
@@ -495,13 +518,16 @@ export function* simulate(lab, scenario, key) {
     const cache = targets(api, 'cache')[0];
     const reply = function* (message, status = 'ok') {
       if (lb) yield event(api, lb, 'API forwards response to Load Balancer.', 4);
-      yield event(lb || api, client, message, 8, status);
+      for (let index = ingress.length - 1; index > 1; index--) {
+        yield event(ingress[index], ingress[index - 1], 'Forward response toward Client.', 4);
+      }
+      yield event(ingress[1], client, message, 8, status);
     };
     if (read && cache) {
       yield event(api, cache, 'Lookup key product:42 in cache.', 3);
       if ((lab.caches.get(cache.id) || 0) > lab.clock) {
         yield event(cache, api, 'Cache HIT · Valid within TTL.', 3);
-        yield* reply(`200 OK · Total latency ${lab.clock - start + (lb ? 12 : 8)} ms.`);
+        yield* reply(`200 OK · Total latency ${lab.clock - start + responseMs} ms.`);
         return;
       }
       yield event(cache, api, 'Cache MISS · Key absent or TTL expired.', 3);
@@ -517,7 +543,7 @@ export function* simulate(lab, scenario, key) {
         lab.caches.set(cache.id, lab.clock + 30000);
         yield event(api, cache, 'Populate cache · TTL 30s.', 3);
       }
-      yield* reply(`200 OK · Total latency ${lab.clock - start + (lb ? 12 : 8)} ms.`);
+      yield* reply(`200 OK · Total latency ${lab.clock - start + responseMs} ms.`);
       return;
     }
     const orderKey = `${db.id}:${key}`;
@@ -536,7 +562,7 @@ export function* simulate(lab, scenario, key) {
       yield event(client, client, 'Timeout · Response lost after commit. Client retries with same key.', 120, 'warning');
       continue;
     }
-    yield* reply(`${existing ? '200 OK · Existing order' : '201 Created · Order'} #${order} · ${lab.clock - start + (lb ? 12 : 8)} ms.`);
+    yield* reply(`${existing ? '200 OK · Existing order' : '201 Created · Order'} #${order} · ${lab.clock - start + responseMs} ms.`);
   }
   for (const message of [...lab.outbox]) {
     const db = node(message.db);

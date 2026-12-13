@@ -1,5 +1,7 @@
 'use client';
 
+import DesignLab from './DesignLab';
+
 function resolveLabPreset(lesson) {
   const id = lesson?.id || '';
   if (id.includes('cache') || id.includes('cdn') || id.includes('replication') || lesson?.moduleIndex === 7) {
@@ -32,7 +34,6 @@ function resolveLabPreset(lesson) {
 
 export default function LabView({ lesson, hidden, onBackToLesson }) {
   const preset = resolveLabPreset(lesson);
-  const src = `/sandbox.html?scenario=${preset.scenario}&hint=${encodeURIComponent(preset.hint)}`;
 
   return (
     <div className="lab-frame-wrap" hidden={hidden}>
@@ -49,7 +50,7 @@ export default function LabView({ lesson, hidden, onBackToLesson }) {
           ← Back to Lesson
         </button>
       </div>
-      <iframe key={preset.scenario} className="lab-frame" title="Code to Scale 3D Design Lab" src={src} />
+      <DesignLab key={preset.scenario} scenario={preset.scenario} presetHint={preset.hint} embedded />
     </div>
   );
 }

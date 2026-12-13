@@ -203,7 +203,7 @@ export default function HomeHub() {
             <a href="#programs">Courses</a>
             <a href="/courses/system-design/">System Design</a>
             <a href="/sandbox.html">2D/3D Lab</a>
-            <a href="/courses/ai-engineering/">AI Engineering</a>
+            <a href="/interview/">AI Interview Call</a>
           </nav>
 
           <div className="ed-header__right">
@@ -249,8 +249,11 @@ export default function HomeHub() {
               <a href="/courses/system-design/" className="ed-btn ed-btn--gold ed-btn--lg">
                 Find Courses →
               </a>
+              <a href="/interview/" className="ed-btn ed-btn--white ed-btn--lg">
+                📞 AI Call Interview
+              </a>
               <a href="/sandbox.html" className="ed-btn ed-btn--ghost ed-btn--lg">
-                ⚡ Launch 2D/3D Lab
+                ⚡ 2D/3D Lab
               </a>
             </div>
           </div>
@@ -488,10 +491,10 @@ export default function HomeHub() {
           <div className="ed-footer__col">
             <h4>Interactive Tools</h4>
             <ul>
+              <li><a href="/interview/">45-Min AI Video Call Interview</a></li>
               <li><a href="/sandbox.html">2D/3D Load-Test Arena</a></li>
               <li><a href="/courses/system-design/">6 Production Blueprints</a></li>
               <li><a href="/courses/system-design/">Capacity Estimator</a></li>
-              <li><a href="/courses/system-design/">45-Min Mock Interview</a></li>
             </ul>
           </div>
 

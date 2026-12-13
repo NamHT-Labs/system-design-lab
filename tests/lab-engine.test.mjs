@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHALLENGES, createChallengeLab, createLab, evaluateLoadTest, runTestSuite, simulate } from '../public/lab/engine.mjs';
+import { createChallengeExample } from '../public/lab/examples.mjs';
 
 function runScenario(lab, scenario, key) {
   return [...simulate(lab, scenario, key)];
@@ -133,7 +134,7 @@ test('Progressive 4-stage Test Suite passes Smoke on minimal 3-node build, fails
 });
 
 
-test('all 20 real-world company CHALLENGES are well-formed and mathematically solvable (4/4 ACCEPTED)', () => {
+test('all 20 shipped examples pass the full test suite for their own challenge', () => {
   assert.equal(CHALLENGES.length, 20);
   const seen = new Set();
   for (const ch of CHALLENGES) {
@@ -143,70 +144,25 @@ test('all 20 real-world company CHALLENGES are well-formed and mathematically so
     assert.ok(ch.requirements?.length >= 2, `Missing requirements on ${ch.id}`);
     assert.ok(ch.hints?.length >= 1, `Missing hints on ${ch.id}`);
 
-    // Programmatically construct a clean candidate architecture and verify at least one valid topology passes 4/4 within budget!
-    let solved = false;
-    for (const useCdn of [true, false]) {
-      for (const useRl of [Boolean(ch.targets.requireRateLimit || ch.workload.botRatio >= 0.15), false]) {
-        for (const apiCount of [2, 3, 4, 5]) {
-          for (const dbCount of [1, 2, 3, 4]) {
-            const nodes = [{ id: 1, type: 'client', x: 80, y: 300, up: true }];
-            const edges = [];
-            let prev = 1;
-            let nextId = 2;
-            if (useCdn) {
-              const cid = nextId++;
-              nodes.push({ id: cid, type: 'cdn', x: 180, y: 300, up: true });
-              edges.push([prev, cid]);
-              prev = cid;
-            }
-            if (useRl) {
-              const rid = nextId++;
-              nodes.push({ id: rid, type: 'ratelimit', x: 260, y: 300, up: true });
-              edges.push([prev, rid]);
-              prev = rid;
-            }
-            const lbId = nextId++;
-            nodes.push({ id: lbId, type: 'lb', x: 360, y: 300, up: true });
-            edges.push([prev, lbId]);
-
-            const apiIds = [];
-            for (let i = 0; i < apiCount; i++) {
-              const aid = nextId++;
-              apiIds.push(aid);
-              nodes.push({ id: aid, type: 'api', x: 520, y: 120 + i * 90, up: true });
-              edges.push([lbId, aid]);
-            }
-            const cacheId = nextId++;
-            nodes.push({ id: cacheId, type: 'cache', x: 700, y: 120, up: true });
-            const dbIds = [];
-            for (let i = 0; i < dbCount; i++) {
-              const did = nextId++;
-              dbIds.push(did);
-              nodes.push({ id: did, type: 'db', x: 700, y: 240 + i * 90, up: true });
-            }
-            for (const aid of apiIds) {
-              edges.push([aid, cacheId]);
-              for (const did of dbIds) edges.push([aid, did]);
-            }
-            if (ch.targets.requireAsync) {
-              const qid = nextId++;
-              const wid = nextId++;
-              nodes.push({ id: qid, type: 'queue', x: 860, y: 280, up: true });
-              nodes.push({ id: wid, type: 'worker', x: 980, y: 280, up: true });
-              edges.push([dbIds[0], qid], [qid, wid]);
-            }
-            const suite = runTestSuite({ nodes, edges }, ch);
-            if (suite.allPassed) {
-              solved = true;
-              break;
-            }
-          }
-          if (solved) break;
-        }
-        if (solved) break;
-      }
-      if (solved) break;
+    const example = createChallengeExample(ch);
+    assert.ok(example, `Missing example for ${ch.id}`);
+    const suite = runTestSuite(example, ch);
+    assert.equal(suite.passedCount, 4, `${ch.id} failed at ${suite.firstFailure?.testCase.name}`);
+    assert.equal(example.nodes.some((node) => node.type === 'queue'), Boolean(ch.targets.requireAsync));
+    if (ch.targets.requireRateLimit) {
+      assert.ok(example.nodes.some((node) => node.type === 'ratelimit'), `${ch.id} requires bot protection`);
     }
-    assert.ok(solved, `Challenge "${ch.id}" (${ch.title}) had no passing 4/4 architecture within budget/SLA!`);
   }
+});
+
+test('the ticket-drop example can trace a request through CDN and rate limiter', () => {
+  const challenge = CHALLENGES.find((item) => item.id === 'concert-ticket-drop');
+  const example = createChallengeExample(challenge);
+  const trace = [...simulate(example, 'read', 'example-read')];
+  assert.deepEqual(
+    trace.slice(0, 3).map((event) => example.nodes.find((node) => node.id === event.to).type),
+    ['cdn', 'ratelimit', 'lb']
+  );
+  assert.match(trace.at(-1).message, /^200 OK/);
+  assert.equal(trace.at(-1).to, example.nodes.find((node) => node.type === 'client').id);
 });

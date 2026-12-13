@@ -17,7 +17,8 @@ An interactive **System Design** learning platform by **[Code to Scale](https://
 system-design-lab/
 ├── app/                         # Next.js App Router entrypoints
 │   ├── layout.jsx               # Fonts, Open Graph metadata, favicons, theme hydration
-│   ├── page.jsx                 # Root Studio entry
+│   ├── page.jsx                 # Academy home
+│   ├── lab/page.jsx             # React System Design Lab
 │   └── learn/[slug]/page.jsx    # 159 statically prerendered SEO lesson routes
 ├── src/
 │   ├── styles/globals.css       # Carbon Tech (Dark) & Ice Blueprint (Light) design tokens
@@ -27,11 +28,18 @@ system-design-lab/
 │   └── components/              # Feature-oriented UI (layout, learn, cases, practice, tools, cheatsheets, lab)
 ├── public/
 │   ├── logo.jpg                 # Code to Scale brand logo & favicons
-│   ├── sandbox.html             # Standalone 3D System Design Lab entrypoint
-│   └── lab/                     # 3D Lab simulation engine (engine.mjs, app.mjs, style.css)
+│   └── lab/                     # 3D Lab simulation engine, challenge data & Ollama client
 ├── tests/                       # Node built-in unit & integrity tests
 └── .github/workflows/ci.yml     # Automated CI (test + static build)
 ```
+
+The Lab is available at `/lab/` and inside Studio. Legacy `/sandbox.html` links forward to `/lab/`, including query parameters.
+
+## Architecture Playground
+
+Open `/playground/` for a blank project. Create and name multiple diagrams, select items with Shift-click, and use the editor toolbar to align components, add notes or group items in frames. Alt-drag or middle-drag pans the canvas.
+
+Projects are saved in the current browser. Export JSON to share an editable project, or export the active diagram as SVG, PNG or JPG. **Examples** opens the 20,000-connection chat test as a separate project. Simulation is optional, and local Ollama can review a diagram with or without simulation results.
 
 ## Development Commands
 

@@ -94,7 +94,7 @@ export const CHALLENGES = [
     ],
     hints: [
       'Combine CDN Edge + Rate Limiter in front of Load Balancer to trim read & bot load.',
-      'Use 3–4 Order APIs + Redis Cache + 3 Primary DBs (to absorb 25% write load) + Queue + Worker.',
+      'Use 3 Order APIs + Redis Cache + 3 Primary DBs (to absorb 25% write load) + Queue + Worker.',
     ],
   },
 
@@ -259,7 +259,7 @@ export const CHALLENGES = [
     ],
     hints: [
       'Insert CDN Edge + Rate Limiter between Client and Load Balancer.',
-      'Scale behind LB with 3–4 Order APIs connected to Redis Cache + Primary DB.',
+      'Scale behind LB with 4 Order APIs connected to Redis Cache + 2 Primary DBs.',
     ],
   },
   {
@@ -319,8 +319,8 @@ export const CHALLENGES = [
       'Stay within $3,400/mo budget',
     ],
     hints: [
-      'Use Load Balancer + 4 Order APIs (3 survive Chaos Failover).',
-      'Use Redis Cache + 3–4 Primary DBs to absorb heavy GPS write load + Queue + Worker.',
+      'Place a CDN before the Load Balancer and use 4 Order APIs (3 survive Chaos Failover).',
+      'Use Redis Cache + 3 Primary DBs to absorb heavy GPS write load + Queue + Worker.',
     ],
   },
   {
@@ -358,7 +358,7 @@ export const CHALLENGES = [
       'Stay under $2,300/mo infrastructure budget',
     ],
     hints: [
-      'Client → CDN Edge → Load Balancer → 3 Order APIs → Redis Cache + 1–2 Primary DBs (or Read Replica).',
+      'Client → CDN Edge → Load Balancer → 3 Order APIs → Redis Cache + 2 Primary DBs.',
     ],
   },
 
