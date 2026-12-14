@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SAMPLE_JOBS, buildGoogleJobsUrl, searchLocalJobs } from '@/data/interviewJobs';
 import { extractCvTextFromFile } from '@/lib/cvParser';
+import { readStorage, writeStorage } from '@/lib/storage';
 import {
   analyzeCvAndJd,
   detectLocalOllama,
@@ -20,6 +21,7 @@ Experience:
 
 export default function AiInterviewApp() {
   // Environment & Voice Settings
+  const [dark, setDark] = useState(false);
   const [ollama, setOllama] = useState({ online: false, model: null });
   const [language, setLanguage] = useState('en');
   const [voices, setVoices] = useState([]);
@@ -41,8 +43,8 @@ export default function AiInterviewApp() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState(null);
 
-  // Stage 2: Live Video/Voice Call State
-  const [secondsLeft, setSecondsLeft] = useState(45 * 60);
+  // Stage 2: Live Video/Voice Call State (120 minutes, Mic & Camera OFF by default)
+  const [secondsLeft, setSecondsLeft] = useState(120 * 60);
   const [phaseIdx, setPhaseIdx] = useState(0);
   const [history, setHistory] = useState([]);
   const [aiStatus, setAiStatus] = useState('idle'); // 'idle' | 'speaking' | 'listening' | 'thinking'
@@ -53,6 +55,8 @@ export default function AiInterviewApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [manualInput, setManualInput] = useState('');
   const [notes, setNotes] = useState('');
+  const [questionRetries, setQuestionRetries] = useState(0);
+  const [lastTurnBadge, setLastTurnBadge] = useState(null); // { verdict, reason, retries }
 
   // Stage 3: Final Scorecard
   const [grading, setGrading] = useState(false);
@@ -61,8 +65,62 @@ export default function AiInterviewApp() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recognitionRef = useRef(null);
+  const historyRef = useRef([]);
+  const phaseIdxRef = useRef(0);
+  const analysisRef = useRef(null);
+  const retriesRef = useRef(0);
+  const micEnabledRef = useRef(false);
+  const aiStatusRef = useRef('idle');
+  const silenceTimerRef = useRef(null);
+  const resumeMicTimerRef = useRef(null);
+  const lastAiSpeechRef = useRef('');
+  const pendingSpeechRef = useRef('');
+  const busyTurnRef = useRef(false);
 
-  // Boot: detect Ollama & load browser TTS voices
+  function isEchoOfAi(spoken) {
+    const a = (spoken || '').toLowerCase().replace(/[^a-z0-9\u00C0-\u1EF9\s]/g, '').split(/\s+/).filter((w) => w.length > 2);
+    const b = (lastAiSpeechRef.current || '').toLowerCase().replace(/[^a-z0-9\u00C0-\u1EF9\s]/g, '');
+    if (a.length < 3 || !b) return false;
+    const hits = a.filter((w) => b.includes(w)).length;
+    return hits / a.length >= 0.6;
+  }
+
+  function pauseRecognitionForTts() {
+    clearTimeout(silenceTimerRef.current);
+    clearTimeout(resumeMicTimerRef.current);
+    pendingSpeechRef.current = '';
+    setUserLiveSpeech('');
+    if (recognitionRef.current) {
+      const r = recognitionRef.current;
+      recognitionRef.current = null;
+      try {
+        r.onend = null;
+        r.abort();
+      } catch { }
+    }
+  }
+
+  useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => { phaseIdxRef.current = phaseIdx; }, [phaseIdx]);
+  useEffect(() => { analysisRef.current = analysis; }, [analysis]);
+  useEffect(() => { retriesRef.current = questionRetries; }, [questionRetries]);
+  useEffect(() => { aiStatusRef.current = aiStatus; }, [aiStatus]);
+
+  // Boot: sync theme, detect Ollama & load browser TTS voices
+  useEffect(() => {
+    const saved = readStorage('theme', 'light');
+    const isDark = saved === 'dark';
+    setDark(isDark);
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  }, []);
+
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+    writeStorage('theme', next ? 'dark' : 'light');
+  }
+
   useEffect(() => {
     detectLocalOllama().then(setOllama);
     const loadVoices = () => {
@@ -156,19 +214,42 @@ export default function AiInterviewApp() {
   }
 
   function speakAi(text) {
+    lastAiSpeechRef.current = text;
     setLiveCaption(text);
     if (ttsMuted) {
-      setAiStatus('idle');
+      setAiStatus(micEnabledRef.current ? 'listening' : 'idle');
+      aiStatusRef.current = micEnabledRef.current ? 'listening' : 'idle';
+      if (micEnabledRef.current) ensureContinuousListening();
       return;
     }
+    // Pause mic capture while AI speaks so laptop speakers never echo back into STT
+    pauseRecognitionForTts();
     setAiStatus('speaking');
+    aiStatusRef.current = 'speaking';
     speakText({
       text,
       language,
       voiceName,
       localTtsUrl,
-      onStart: () => setAiStatus('speaking'),
-      onEnd: () => setAiStatus('idle'),
+      onStart: () => {
+        pauseRecognitionForTts();
+        setAiStatus('speaking');
+        aiStatusRef.current = 'speaking';
+      },
+      onEnd: () => {
+        const nextStatus = micEnabledRef.current ? 'listening' : 'idle';
+        setAiStatus(nextStatus);
+        aiStatusRef.current = nextStatus;
+        // Wait 550ms acoustic tail cooldown before re-opening hands-free mic
+        clearTimeout(resumeMicTimerRef.current);
+        if (micEnabledRef.current) {
+          resumeMicTimerRef.current = setTimeout(() => {
+            if (micEnabledRef.current && aiStatusRef.current !== 'speaking' && !busyTurnRef.current) {
+              ensureContinuousListening();
+            }
+          }, 550);
+        }
+      },
     });
   }
 
@@ -184,99 +265,199 @@ export default function AiInterviewApp() {
         language,
       });
       setAnalysis(plan);
+      analysisRef.current = plan;
       setAnalyzing(false);
     }
 
-    setSecondsLeft(45 * 60);
+    setSecondsLeft(120 * 60);
     setPhaseIdx(0);
+    phaseIdxRef.current = 0;
+    setQuestionRetries(0);
+    retriesRef.current = 0;
+    setLastTurnBadge(null);
     setScorecard(null);
+    // Keep Mic & Camera OFF by default until candidate explicitly enables them
+    stopCamera();
+    stopListening();
     const opening = plan.openingQuestion;
-    setHistory([{ role: 'ai', text: opening, phase: 1 }]);
+    const initHist = [{ role: 'ai', text: opening, phase: 1 }];
+    setHistory(initHist);
+    historyRef.current = initHist;
     setStage('call');
 
-    // Attempt camera gently (optional — call works great even without camera)
-    startCamera();
     setTimeout(() => speakAi(opening), 350);
   }
 
   async function submitCandidateTurn(spokenText) {
     const clean = spokenText.trim();
-    if (!clean) return;
+    if (!clean || busyTurnRef.current) return;
+    busyTurnRef.current = true;
+    clearTimeout(silenceTimerRef.current);
+    pendingSpeechRef.current = '';
     stopSpeaking();
     setUserLiveSpeech('');
-    const nextHist = [...history, { role: 'user', text: clean, phase: phaseIdx + 1 }];
+
+    const curPhaseIdx = phaseIdxRef.current;
+    const curAnalysis = analysisRef.current;
+    const curPhase = curAnalysis?.phases?.[curPhaseIdx] || activePhase;
+    const nextHist = [...historyRef.current, { role: 'user', text: clean, phase: curPhaseIdx + 1 }];
     setHistory(nextHist);
+    historyRef.current = nextHist;
     setAiStatus('thinking');
+    aiStatusRef.current = 'thinking';
 
-    const reply = await nextInterviewTurn({
-      model: ollama.online ? ollama.model : null,
-      jobTitle: jobTitle || jobId || 'Software Engineer',
-      analysis,
-      activePhase,
-      history: nextHist,
-      language,
-    });
+    try {
+      const turn = await nextInterviewTurn({
+        model: ollama.online ? ollama.model : null,
+        jobTitle: jobTitle || jobId || 'Software Engineer',
+        jd: jdText,
+        cv: cvText,
+        analysis: curAnalysis,
+        activePhase: curPhase,
+        history: nextHist,
+        currentRetries: retriesRef.current,
+        language,
+      });
 
-    const updatedHist = [...nextHist, { role: 'ai', text: reply, phase: phaseIdx + 1 }];
-    setHistory(updatedHist);
-    speakAi(reply);
+      setQuestionRetries(turn.nextRetryCount);
+      retriesRef.current = turn.nextRetryCount;
+      setLastTurnBadge({
+        verdict: turn.verdict,
+        reason: turn.reason,
+        retries: turn.nextRetryCount,
+      });
+
+      const updatedHist = [
+        ...nextHist,
+        {
+          role: 'ai',
+          text: turn.spokenReply,
+          phase: curPhaseIdx + 1,
+          verdict: turn.verdict,
+          reason: turn.reason,
+        },
+      ];
+      setHistory(updatedHist);
+      historyRef.current = updatedHist;
+      speakAi(turn.spokenReply);
+    } finally {
+      busyTurnRef.current = false;
+    }
   }
 
-  function startListening() {
-    stopSpeaking();
+  function ensureContinuousListening() {
+    if (!micEnabledRef.current || recognitionRef.current) return;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       setDrawerOpen(true);
+      micEnabledRef.current = false;
+      setMicActive(false);
       return;
     }
+
     const rec = new SpeechRec();
     rec.lang = language === 'vi' ? 'vi-VN' : 'en-US';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
 
-    let finalTranscript = '';
     rec.onstart = () => {
       setMicActive(true);
-      setAiStatus('listening');
-      setUserLiveSpeech('');
+      if (aiStatusRef.current === 'idle') {
+        setAiStatus('listening');
+        aiStatusRef.current = 'listening';
+      }
     };
+
     rec.onresult = (event) => {
+      if (!micEnabledRef.current || busyTurnRef.current || aiStatusRef.current === 'speaking') return;
+      let newlyFinal = '';
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const piece = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalTranscript += `${piece} `;
+        if (event.results[i].isFinal) newlyFinal += `${piece} `;
         else interim += piece;
       }
-      setUserLiveSpeech((finalTranscript + interim).trim());
-    };
-    rec.onerror = () => {
-      setMicActive(false);
-      setAiStatus('idle');
-    };
-    rec.onend = () => {
-      setMicActive(false);
-      if (finalTranscript.trim()) {
-        submitCandidateTurn(finalTranscript.trim());
-      } else {
-        setAiStatus('idle');
+
+      if (newlyFinal.trim()) {
+        pendingSpeechRef.current = `${pendingSpeechRef.current} ${newlyFinal}`.trim();
+      }
+      const liveText = `${pendingSpeechRef.current} ${interim}`.trim();
+      if (!liveText || isEchoOfAi(liveText)) {
+        if (isEchoOfAi(liveText)) {
+          pendingSpeechRef.current = '';
+          setUserLiveSpeech('');
+        }
+        return;
+      }
+      setUserLiveSpeech(liveText);
+
+      // Auto-send after 1.7s of natural silence (no button click needed!)
+      clearTimeout(silenceTimerRef.current);
+      if (liveText.split(/\s+/).length >= 2) {
+        silenceTimerRef.current = setTimeout(() => {
+          const toSend = (pendingSpeechRef.current || liveText).trim();
+          if (toSend && !isEchoOfAi(toSend) && micEnabledRef.current && !busyTurnRef.current) {
+            submitCandidateTurn(toSend);
+          }
+        }, 1700);
       }
     };
+
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        micEnabledRef.current = false;
+        setMicActive(false);
+        setDrawerOpen(true);
+      }
+    };
+
+    rec.onend = () => {
+      recognitionRef.current = null;
+      // Keep hands-free continuous conversation alive automatically while Mic is ON (and AI is not speaking)!
+      if (micEnabledRef.current && aiStatusRef.current !== 'speaking') {
+        setTimeout(() => {
+          if (micEnabledRef.current && aiStatusRef.current !== 'speaking' && !recognitionRef.current) {
+            ensureContinuousListening();
+          }
+        }, 250);
+      } else if (!micEnabledRef.current) {
+        setMicActive(false);
+      }
+    };
+
     recognitionRef.current = rec;
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+    }
+  }
+
+  function startListening() {
+    micEnabledRef.current = true;
+    setMicActive(true);
+    pendingSpeechRef.current = '';
+    if (aiStatusRef.current === 'speaking') {
+      // Wait for AI to finish speaking (auto-resumes after 550ms cooldown)
+      return;
+    }
+    setAiStatus('listening');
+    aiStatusRef.current = 'listening';
+    ensureContinuousListening();
   }
 
   function stopListening() {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
-      recognitionRef.current = null;
-    }
+    micEnabledRef.current = false;
+    pauseRecognitionForTts();
     setMicActive(false);
+    if (aiStatusRef.current === 'listening') {
+      setAiStatus('idle');
+      aiStatusRef.current = 'idle';
+    }
   }
 
   function toggleMic() {
-    if (micActive) stopListening();
+    if (micActive || micEnabledRef.current) stopListening();
     else startListening();
   }
 
@@ -301,6 +482,8 @@ export default function AiInterviewApp() {
     const result = await gradeInterviewCall({
       model: ollama.online ? ollama.model : null,
       jobTitle: jobTitle || jobId || 'Software Engineer',
+      jd: jdText,
+      cv: cvText,
       analysis,
       history,
       language,
@@ -309,8 +492,10 @@ export default function AiInterviewApp() {
     setGrading(false);
   }
 
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const hh = Math.floor(secondsLeft / 3600);
+  const mm = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
+  const clockStr = hh > 0 ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
 
   // =========================================================================
   // STAGE 2: FULL-SCREEN GOOGLE-MEET STYLE ONLINE CALL ROOM
@@ -323,11 +508,23 @@ export default function AiInterviewApp() {
             <span className="call-rec">● LIVE INTERVIEW</span>
             <strong>{jobTitle}</strong>
             <span className="call-phase-pill">
-              Phase {phaseIdx + 1}/{analysis?.phases?.length || 4}: {activePhase.title}
+              Phase {phaseIdx + 1}/{analysis?.phases?.length || 5}: {activePhase.title}
             </span>
+            {lastTurnBadge && (
+              <span
+                className={`call-ai-pill ${lastTurnBadge.verdict === 'pass' ? 'is-online' : ''}`}
+                title={lastTurnBadge.reason}
+              >
+                {lastTurnBadge.verdict === 'pass'
+                  ? '✓ Answer Verified'
+                  : lastTurnBadge.verdict === 'move_on'
+                    ? '⏭ New Topic (3/3)'
+                    : `↻ Clarifying (${lastTurnBadge.retries}/3)`}
+              </span>
+            )}
           </div>
           <div className="call-topbar__right">
-            <span className="call-timer">{mm}:{ss}</span>
+            <span className="call-timer">{clockStr}</span>
             <span className={`call-ai-pill ${ollama.online ? 'is-online' : ''}`}>
               {ollama.online ? `● Ollama: ${ollama.model}` : '○ Rule Interviewer'}
             </span>
@@ -352,12 +549,12 @@ export default function AiInterviewApp() {
               </div>
               <div className="call-status-label">
                 {aiStatus === 'speaking'
-                  ? '🔊 Speaking...'
+                  ? '🔊 Speaking... (speak anytime to interrupt)'
                   : aiStatus === 'thinking'
                     ? '⏳ Thinking (Qwen4)...'
                     : aiStatus === 'listening'
-                      ? '🎤 Listening to your answer...'
-                      : 'Click the Mic button below to answer'}
+                      ? '🎤 Live Hands-Free Listening — speak naturally...'
+                      : 'Turn Mic On below for hands-free live conversation'}
               </div>
               {liveCaption && (
                 <div className="call-caption" aria-live="polite">
@@ -434,13 +631,31 @@ export default function AiInterviewApp() {
 
         {/* Bottom Google-Meet Control Dock */}
         <footer className="call-dock">
+          {aiStatus === 'speaking' && (
+            <button
+              type="button"
+              className="dock-btn"
+              onClick={() => {
+                stopSpeaking();
+                if (micEnabledRef.current) {
+                  setAiStatus('listening');
+                  aiStatusRef.current = 'listening';
+                  ensureContinuousListening();
+                } else {
+                  setAiStatus('idle');
+                  aiStatusRef.current = 'idle';
+                }
+              }}
+            >
+              ✋ Interrupt AI
+            </button>
+          )}
           <button
             type="button"
             className={`dock-btn dock-btn--mic ${micActive ? 'is-live' : ''}`}
             onClick={toggleMic}
-            disabled={aiStatus === 'thinking'}
           >
-            {micActive ? '⏹ Stop & Send Answer' : '🎤 Push to Speak'}
+            {micActive ? '🎤 Mic On (Hands-Free)' : '🔇 Mic Off — Turn On'}
           </button>
           <button
             type="button"
@@ -544,6 +759,44 @@ export default function AiInterviewApp() {
                   <ul>{scorecard.improvements.map((s, i) => <li key={i}>{s}</li>)}</ul>
                 </div>
               </div>
+
+              {scorecard.actionPlan?.length > 0 && (
+                <div className="iv-subbox" style={{ marginBottom: 18 }}>
+                  <h3>🎯 Recommended Next-Week Improvement Plan</h3>
+                  <ul>{scorecard.actionPlan.map((step, i) => <li key={i}>{step}</li>)}</ul>
+                </div>
+              )}
+
+              {scorecard.recommendedLessons?.length > 0 && (
+                <div className="iv-subbox" style={{ marginBottom: 18 }}>
+                  <h3>📚 Recommended Code to Scale Lessons &amp; Labs to Practice</h3>
+                  <div className="iv-pills" style={{ marginTop: 8 }}>
+                    {scorecard.recommendedLessons.map((l) => (
+                      <a key={l.id} href={`/learn/${l.id}/`} className="iv-pill iv-pill--good" style={{ textDecoration: 'none' }}>
+                        ▶ {l.title}
+                      </a>
+                    ))}
+                    <a href="/sandbox.html" className="iv-pill iv-pill--warn" style={{ textDecoration: 'none' }}>
+                      ⚡ Practice in 2D/3D Load-Test Lab
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {history.length > 0 && (
+                <details className="iv-subbox">
+                  <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>
+                    📝 Review Full Interview Transcript ({history.length} turns)
+                  </summary>
+                  <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                    {history.map((m, idx) => (
+                      <div key={idx} style={{ fontSize: 13, lineHeight: 1.5 }}>
+                        <strong>{m.role === 'ai' ? 'Alex (Interviewer)' : 'You (Candidate)'} [Phase {m.phase}]:</strong> {m.text}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </div>
           )}
         </main>
@@ -577,6 +830,15 @@ export default function AiInterviewApp() {
             <span className={`iv-ollama-pill ${ollama.online ? 'is-online' : ''}`}>
               {ollama.online ? `● Ollama: ${ollama.model}` : '○ Ollama Offline'}
             </span>
+            <button
+              type="button"
+              className="ed-icon-btn"
+              onClick={toggleTheme}
+              aria-label="Toggle light and dark theme"
+              title="Toggle theme"
+            >
+              {dark ? '☀' : '☾'}
+            </button>
           </div>
         </div>
       </header>
@@ -585,10 +847,10 @@ export default function AiInterviewApp() {
         <div className="ed-container">
           <span className="ed-hero__pill">● LIVE VOICE &amp; VIDEO INTERVIEW · POWERED BY LOCAL OLLAMA + TTS</span>
           <h1 className="ed-hero__title" style={{ maxWidth: 860 }}>
-            45-Minute <span className="ed-underline-gold">AI Call Interview</span> Tailored to Your CV &amp; Target Job
+            120-Minute <span className="ed-underline-gold">AI Call Interview</span> Tailored to Your CV &amp; Target Job
           </h1>
           <p className="ed-hero__sub" style={{ maxWidth: 760 }}>
-            Find a target job by keyword (or enter a Job ID &amp; JD), upload your CV, let local <strong>Qwen4</strong> score your CV–JD match and generate a 45-minute roadmap, then join a live voice/video call!
+            Find a target job by keyword (or enter a Job ID &amp; JD), upload your CV, let local <strong>Qwen4</strong> score your CV–JD match and generate a full 120-minute 5-phase interview roadmap, then join a live voice/video call (Mic &amp; Camera off by default)!
           </p>
         </div>
       </section>
@@ -710,10 +972,10 @@ export default function AiInterviewApp() {
 
             <div className="iv-actions">
               <button type="button" className="ed-btn ed-btn--teal ed-btn--lg" onClick={handleAnalyze} disabled={analyzing}>
-                {analyzing ? '⏳ Analyzing with Qwen4...' : '⚡ Analyze CV–JD Match & Build 45m Plan'}
+                {analyzing ? '⏳ Analyzing with Qwen4...' : '⚡ Analyze CV–JD Match & Build 120m Plan'}
               </button>
               <button type="button" className="ed-btn ed-btn--gold ed-btn--lg" onClick={joinCall} disabled={analyzing}>
-                📞 Join 45-Min AI Video Call →
+                📞 Join 120-Min AI Call →
               </button>
             </div>
           </section>
@@ -761,7 +1023,7 @@ export default function AiInterviewApp() {
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
               <button type="button" className="ed-btn ed-btn--gold ed-btn--lg" onClick={joinCall}>
-                📞 Start Live 45-Min Voice &amp; Video Call Now →
+                📞 Start Live 120-Min Voice &amp; Video Call Now →
               </button>
             </div>
           </section>

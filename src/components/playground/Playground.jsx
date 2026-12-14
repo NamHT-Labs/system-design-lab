@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import { readJsonStorage, readStorage, writeJsonStorage, writeStorage } from '@/lib/storage';
 import { appendRuns, buildRun, compareRuns, sameRunInputs } from './runHistory.mjs';
 import RunHistory from './RunHistoryPanel.jsx';
 import { applyFixPlan } from './aiFixes.mjs';
@@ -86,6 +86,21 @@ export default function Playground({ initialDiagram, onDiagramChange, projectCon
   const [notice, setNotice] = useState('');
   const [format, setFormat] = useState('svg');
   const [exporting, setExporting] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const saved = readStorage('theme', 'light');
+    const isDark = saved === 'dark';
+    setDark(isDark);
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  }, []);
+
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+    writeStorage('theme', next ? 'dark' : 'light');
+  }
   const svg = useRef(null);
   const viewport = useRef(null);
   const moving = useRef(null);
@@ -511,13 +526,29 @@ export default function Playground({ initialDiagram, onDiagramChange, projectCon
       }
     }}>
       <header className="pg-header">
-        <div className="pg-title"><a href="/lab/">Challenge Lab</a><h1>Architecture Playground</h1></div>
+        <div className="pg-title">
+          <div className="pg-title-links">
+            <a href="/">← Academy</a>
+            <span>·</span>
+            <a href="/lab/">Challenge Lab</a>
+          </div>
+          <h1>Architecture Playground</h1>
+        </div>
         <div className="pg-actions">
           <label htmlFor="pg-format">Format</label>
           <select id="pg-format" value={format} onChange={(event) => setFormat(event.target.value)}>
             <option value="svg">SVG</option><option value="png">PNG</option><option value="jpg">JPG</option>
           </select>
           <button className="pg-primary" disabled={!nodes.length || exporting} onClick={download}>Export diagram</button>
+          <button
+            type="button"
+            className="pg-theme-btn"
+            onClick={toggleTheme}
+            aria-label="Toggle Light/Dark theme"
+            title="Switch Light / Dark mode"
+          >
+            {dark ? '☀' : '☾'}
+          </button>
         </div>
       </header>
 
@@ -586,7 +617,7 @@ export default function Playground({ initialDiagram, onDiagramChange, projectCon
               onPointerDown={canvasPointerDown} onPointerMove={moveNode}
               onPointerUp={endPointer} onLostPointerCapture={(event) => endPointer(event, true)}
               onDragOver={(event) => { if (event.dataTransfer.types.includes(DRAG_TYPE)) event.preventDefault(); }}
-              onDrop={drop} aria-label="System components and connections" fontFamily="system-ui, sans-serif">
+              onDrop={drop} aria-label="System components and connections" fontFamily="var(--font-sans)">
               <defs>
                 {WIRE_COLORS.map((color, index) => (
                   <marker key={color} id={`pg-arrow-${index}`} viewBox="0 0 9 10" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto">
@@ -597,7 +628,7 @@ export default function Playground({ initialDiagram, onDiagramChange, projectCon
                   <feGaussianBlur stdDeviation="2" />
                 </filter>
                 <pattern id="pg-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                  <path d="M24 0H0V24" fill="none" stroke="#25344a" strokeWidth="0.75" />
+                  <path d="M24 0H0V24" fill="none" stroke="var(--pg-grid-line, rgba(106,17,203,0.1))" strokeWidth="0.75" />
                 </pattern>
               </defs>
               <rect data-editor-only="" width={width} height={height} fill="url(#pg-grid)" />

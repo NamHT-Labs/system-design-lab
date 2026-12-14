@@ -458,7 +458,7 @@ export default function IsoDiagram({
               ? '#2dd4bf'
               : isHeavy
                 ? '#fbbf24'
-                : '#38bdf8';
+                : '#2575fc';
 
           const dur = isHeavy ? '2.2s' : isHealth ? '2.6s' : '1.5s';
 

@@ -96,6 +96,8 @@ test('all 6 CASE_STUDIES have valid isometric diagrams and requirements', () => 
 
 
 import { COURSES } from '../src/data/courses.js';
+import { MODULE_VIDEOS } from '../src/data/videos.js';
+import { COMPARISON_TABLES } from '../src/data/cheatsheets.js';
 
 test('all 5 Academy COURSES have valid metadata, modules, and relatedLessonIds', () => {
   assert.equal(COURSES.length, 5);
@@ -106,5 +108,51 @@ test('all 5 Academy COURSES have valid metadata, modules, and relatedLessonIds',
     for (const lid of c.relatedLessonIds || []) {
       assert.ok(validIds.has(lid), `Course ${c.id} references unknown lesson ${lid}`);
     }
+  }
+});
+
+test('MODULE_VIDEOS entries reference valid modules and valid 11-char YouTube IDs', () => {
+  const entries = Object.entries(MODULE_VIDEOS);
+  assert.ok(entries.length >= 8, `Expected >= 8 module videos, got ${entries.length}`);
+  for (const [modKey, video] of entries) {
+    const idx = Number(modKey);
+    assert.ok(Number.isInteger(idx) && idx >= 0 && idx < MODULES.length, `Invalid module index ${modKey}`);
+    assert.match(video.id, /^[A-Za-z0-9_-]{11}$/, `Invalid YouTube ID "${video.id}" for module ${modKey}`);
+    assert.ok(video.duration && video.title, `Missing duration/title for module ${modKey}`);
+  }
+});
+
+test('COMPARISON_TABLES have uniform column counts and non-empty cells', () => {
+  assert.ok(COMPARISON_TABLES.length >= 4);
+  for (const table of COMPARISON_TABLES) {
+    assert.ok(table.title && table.cols.length >= 2, `Invalid table ${table.title}`);
+    assert.ok(table.rows.length >= 3, `Table ${table.title} should have >= 3 rows`);
+    for (const [rIdx, row] of table.rows.entries()) {
+      assert.equal(row.length, table.cols.length, `Row ${rIdx} mismatch in table "${table.title}"`);
+      for (const cell of row) {
+        assert.ok(typeof cell === 'string' && cell.trim().length > 0, `Empty cell in "${table.title}" row ${rIdx}`);
+      }
+    }
+  }
+});
+
+test('every lesson has non-empty title, subtitle, and valid node coordinates', () => {
+  for (const lesson of LESSONS) {
+    assert.ok(lesson.title?.trim(), `Lesson ${lesson.id} missing title`);
+    assert.ok(lesson.subtitle?.trim(), `Lesson ${lesson.id} missing subtitle`);
+    for (const [sIdx, step] of lesson.steps.entries()) {
+      assert.ok(step.title?.trim(), `Lesson ${lesson.id} step ${sIdx} missing title`);
+      for (const node of step.nodes) {
+        assert.ok(node.id && node.label, `Node missing id/label in ${lesson.id} step ${sIdx}`);
+        assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y), `Invalid coords for node ${node.id} in ${lesson.id}`);
+      }
+    }
+  }
+});
+
+test('all 6 CASE_STUDIES include 3 architectural phases and non-functional SLAs', () => {
+  for (const study of CASE_STUDIES) {
+    assert.equal(study.steps.length, 3, `Case study ${study.id} should have 3 progressive phases`);
+    assert.ok(study.requirements.nonFunctional.length >= 2, `Case study ${study.id} missing nonFunctional SLAs`);
   }
 });

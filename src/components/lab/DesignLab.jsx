@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CHALLENGES, types, getDomainNodeInfo } from '../../../public/lab/engine.mjs';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { mountLab } from './labController.mjs';
 import { ChallengeBrief, ChallengeSpecs } from './ChallengeBrief';
 import LabScorecard from './LabScorecard';
@@ -16,7 +17,22 @@ export default function DesignLab({ scenario, presetHint, embedded = false }) {
     solvedIds: new Set(),
   });
   const [score, setScore] = useState({ rows: {} });
+  const [dark, setDark] = useState(false);
   const { challenge } = brief;
+
+  useEffect(() => {
+    const saved = readStorage('theme', 'light');
+    const isDark = saved === 'dark';
+    setDark(isDark);
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+    writeStorage('theme', next ? 'dark' : 'light');
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -42,6 +58,17 @@ export default function DesignLab({ scenario, presetHint, embedded = false }) {
           <div className="header-right">
             <a className="lab-home-link" href="/playground/">Freeform Playground ↗</a>
             <span id="ollamaStatus" className="ollama-pill" title="Local Ollama AI status">○ Checking Ollama...</span>
+            {!embedded && (
+              <button
+                type="button"
+                className="lab-theme-btn"
+                onClick={toggleTheme}
+                aria-label="Toggle Light/Dark theme"
+                title="Switch Light / Dark mode"
+              >
+                {dark ? '☀' : '☾'}
+              </button>
+            )}
             <button id="toggleViewBtn" hidden>← Problem Brief</button>
             <button id="loadStarter" hidden title="Clear canvas to empty whiteboard">Clear Canvas</button>
             <button id="reset" hidden title={`Replace the canvas with the example for ${challenge.title}`}>Load Example</button>
@@ -90,7 +117,7 @@ export default function DesignLab({ scenario, presetHint, embedded = false }) {
                       <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#64748b"/>
                     </marker>
                     <marker id="arrow-ok" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
-                      <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#22d3ee"/>
+                      <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#2575fc"/>
                     </marker>
                     <marker id="arrow-warn" viewBox="0 0 10 10" markerWidth="5.5" markerHeight="5.5" refX="8" refY="5" orient="auto">
                       <path d="M1 1.5 L8.5 5 L1 8.5 L3 5 Z" fill="#fbbf24"/>

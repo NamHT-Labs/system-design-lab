@@ -10,7 +10,7 @@ export default function CourseTrackView({ course }) {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    const saved = readStorage('home-theme', 'light');
+    const saved = readStorage('theme', 'light');
     const isDark = saved === 'dark';
     setDark(isDark);
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -20,7 +20,7 @@ export default function CourseTrackView({ course }) {
     setDark((prev) => {
       const next = !prev;
       document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
-      writeStorage('home-theme', next ? 'dark' : 'light');
+      writeStorage('theme', next ? 'dark' : 'light');
       return next;
     });
   };

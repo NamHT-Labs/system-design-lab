@@ -22,7 +22,7 @@ export function useStudioState(initialLessonId) {
   const [paused, setPaused] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [selectedNode, setSelectedNode] = useState(null);
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -50,8 +50,8 @@ export function useStudioState(initialLessonId) {
   const nextLesson = LESSONS[lesson.index + 1] || null;
 
   useEffect(() => {
-    const savedTheme = readStorage('theme', 'dark');
-    const isDark = savedTheme !== 'light';
+    const savedTheme = readStorage('theme', 'light');
+    const isDark = savedTheme === 'dark';
     setDark(isDark);
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
 

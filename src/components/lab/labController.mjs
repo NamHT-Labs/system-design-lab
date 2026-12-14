@@ -293,7 +293,7 @@ export function mountLab(root, presetScenario, onBriefChange, onScoreChange) {
 
       // Stream glowing data packets along every active edge during & after test runs!
       if (showFlow && !sourceDown) {
-        const pktColor = flowState === 'bad' ? '#fb7185' : flowState === 'warn' ? '#fbbf24' : '#22d3ee';
+        const pktColor = flowState === 'bad' ? '#ff0844' : flowState === 'warn' ? '#f59e0b' : '#2575fc';
         const dur = rampRunning ? '0.95s' : flowState === 'bad' ? '2.2s' : '1.45s';
         const dotCount = rampRunning ? 2 : 1;
         for (let p = 0; p < dotCount; p++) {
