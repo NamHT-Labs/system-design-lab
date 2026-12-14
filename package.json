@@ -1,16 +1,42 @@
 {
-  "name": "system-design-studio",
+  "name": "codetoscale-monorepo",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
-    "start": "python3 -m http.server 8174 --bind 127.0.0.1 --directory out",
-    "test": "node --test tests/*.test.mjs"
+  "packageManager": "yarn@4.9.1",
+  "engines": {
+    "node": ">=22.0.0"
   },
-  "dependencies": {
-    "next": "16.4.6",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "yarn dev:web",
+    "dev:web": "yarn workspace @codetoscale/web dev",
+    "dev:api": "yarn workspace @codetoscale/api dev",
+    "build": "yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/database build && yarn workspace @codetoscale/api build && yarn workspace @codetoscale/web build",
+    "build:web": "yarn workspace @codetoscale/web build",
+    "build:api": "yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/database build && yarn workspace @codetoscale/api build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx}\" \"packages/**/*.{ts,tsx}\" \"database/**/*.ts\"",
+    "format:check": "prettier --check \"apps/**/*.{js,jsx,ts,tsx}\" \"packages/**/*.{ts,tsx}\" \"database/**/*.ts\"",
+    "typecheck": "yarn workspace @codetoscale/contracts typecheck && yarn workspace @codetoscale/database typecheck && yarn workspace @codetoscale/api typecheck && yarn workspace @codetoscale/web typecheck",
+    "test": "yarn test:api && yarn test:web",
+    "test:api": "yarn workspace @codetoscale/api test",
+    "test:web": "yarn workspace @codetoscale/web test",
+    "db:seed": "yarn workspace @codetoscale/database seed",
+    "db:codegen": "yarn workspace @codetoscale/database codegen",
+    "db:migrate": "docker compose -f infrastructure/compose/compose.yaml run --rm flyway migrate",
+    "db:validate": "docker compose -f infrastructure/compose/compose.yaml run --rm flyway validate"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "eslint": "^9.25.1",
+    "eslint-config-next": "16.4.6",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
   }
 }

@@ -1,0 +1,7 @@
+services:
+  api:
+    ports:
+      - '127.0.0.1:${SDL_API_PORT:-4000}:4000'
+  web:
+    ports:
+      - '127.0.0.1:${SDL_WEB_PORT:-8176}:8080'

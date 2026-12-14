@@ -1,6 +1,14 @@
 node_modules
 .next/
 out/
+dist/
+*.tsbuildinfo
+.yarn/cache
+.yarn/unplugged
+.yarn/install-state.gz
+next-env.d.ts
 .DS_Store
+.env
 .env*.local
+!.env.example
 *.log

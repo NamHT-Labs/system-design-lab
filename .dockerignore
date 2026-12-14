@@ -1,0 +1,14 @@
+.git
+.github
+.next
+.yarn/cache
+.yarn/unplugged
+node_modules
+out
+docs
+tests
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example

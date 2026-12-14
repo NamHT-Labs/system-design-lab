@@ -1,0 +1,10 @@
+/* ==========================================================================
+   CODE TO SCALE — MODULAR STYLESHEET ENTRYPOINT (EDISON + TAILWIND UTILITIES)
+   ========================================================================== */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './tokens.css';
+@import './studio.css';
+@import './academy.css';
+@import './interview.css';
+@import './admin.css';

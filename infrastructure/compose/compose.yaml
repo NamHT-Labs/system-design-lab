@@ -1,0 +1,104 @@
+name: system-design-lab
+
+services:
+  postgres:
+    image: postgres:16.8-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SDL_DB_NAME:-codetoscale}
+      POSTGRES_USER: ${SDL_DB_USER:-codetoscale_app}
+      POSTGRES_PASSWORD: ${SDL_DB_PASSWORD:?Set SDL_DB_PASSWORD in runtime env}
+    volumes:
+      - sdl_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${SDL_DB_USER:-codetoscale_app} -d ${SDL_DB_NAME:-codetoscale}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 512M
+    networks:
+      - sdl_internal
+
+  flyway:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/migration/Dockerfile
+    profiles: ['migration']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${SDL_DB_NAME:-codetoscale}
+      FLYWAY_USER: ${SDL_DB_MIGRATION_USER:-codetoscale_app}
+      FLYWAY_PASSWORD: ${SDL_DB_MIGRATION_PASSWORD:-${SDL_DB_PASSWORD}}
+      FLYWAY_CLEAN_DISABLED: 'true'
+    networks:
+      - sdl_internal
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: postgres://${SDL_DB_USER:-codetoscale_app}:${SDL_DB_PASSWORD}@postgres:5432/${SDL_DB_NAME:-codetoscale}
+      CORS_ORIGIN: ${SDL_CORS_ORIGIN:-https://codetoscale.dev}
+      LOG_LEVEL: ${SDL_LOG_LEVEL:-info}
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: '0.75'
+          memory: 384M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    networks:
+      - sdl_internal
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    networks:
+      - sdl_internal
+
+volumes:
+  sdl_pgdata:
+    name: system_design_lab_pgdata
+
+networks:
+  sdl_internal:
+    name: system_design_lab_internal
+    driver: bridge
