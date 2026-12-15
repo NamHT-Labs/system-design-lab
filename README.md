@@ -46,3 +46,13 @@ yarn db:migrate            # Run Flyway SQL migrations via Docker Compose
 yarn db:seed               # Seed PostgreSQL with all courses, lessons, labs & jobs
 yarn db:codegen            # Regenerate Kysely types from migrated PostgreSQL
 ```
+
+## GitHub Actions
+
+| Check | Coverage |
+| --- | --- |
+| CI | Immutable Yarn install, lint, build, TypeScript checks, and API/Web tests. |
+| Container Integration | Local and production Compose validation, API/Web/Flyway image builds, migrations on a fresh PostgreSQL database, and HTTP smoke tests. |
+| Security Scan | High and critical dependency audit for production workspaces on PRs, pushes to `main`, and a weekly schedule. |
+
+Dependabot checks workspace dependencies and GitHub Actions weekly. Container checks use a disposable database on the GitHub runner.

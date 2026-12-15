@@ -1,0 +1,67 @@
+name: Container Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_FILE: infrastructure/compose/compose.yaml:infrastructure/compose/compose.local.yaml
+      SDL_DB_PASSWORD: ci-disposable-password
+      SDL_API_PORT: '14000'
+      SDL_WEB_PORT: '18080'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate local and production Compose configurations
+        env:
+          SDL_API_IMAGE: local/api:ci
+          SDL_WEB_IMAGE: local/web:ci
+        run: |
+          docker compose config --quiet
+          docker compose -f infrastructure/compose/compose.yaml -f infrastructure/compose/compose.prod.yaml config --quiet
+
+      - name: Build deployment images
+        run: docker compose --profile migration build api web flyway
+
+      - name: Start disposable PostgreSQL
+        run: docker compose up --wait --wait-timeout 90 postgres
+
+      - name: Apply and validate Flyway migrations
+        run: |
+          docker compose run --rm --no-deps flyway migrate
+          docker compose run --rm --no-deps flyway validate
+
+      - name: Start API and Web
+        run: docker compose up --no-build --wait --wait-timeout 120 api web
+
+      - name: Smoke test Web, API readiness, and a database-backed endpoint
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:18080/ >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:18080/playground/ >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:14000/health/ready
+          curl --fail --silent --show-error http://127.0.0.1:14000/api/v1/courses
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose --profile migration logs --no-color
+
+      - name: Remove disposable CI stack
+        if: always()
+        run: docker compose --profile migration down --volumes --remove-orphans
