@@ -15,7 +15,7 @@ RUN yarn install --immutable
 COPY packages/contracts ./packages/contracts
 COPY apps/web ./apps/web
 
-RUN yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/web build
+RUN yarn build:web
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
 COPY --from=builder /app/apps/web/out /usr/share/nginx/html

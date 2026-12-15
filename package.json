@@ -15,7 +15,7 @@
     "dev:web": "yarn workspace @codetoscale/web dev",
     "dev:api": "yarn workspace @codetoscale/api dev",
     "build": "yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/database build && yarn workspace @codetoscale/api build && yarn workspace @codetoscale/web build",
-    "build:web": "yarn workspace @codetoscale/web build",
+    "build:web": "yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/web build",
     "build:api": "yarn workspace @codetoscale/contracts build && yarn workspace @codetoscale/database build && yarn workspace @codetoscale/api build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
