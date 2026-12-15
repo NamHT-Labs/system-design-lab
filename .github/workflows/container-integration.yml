@@ -33,6 +33,7 @@ jobs:
         env:
           SDL_API_IMAGE: local/api:ci
           SDL_WEB_IMAGE: local/web:ci
+          SDL_FLYWAY_IMAGE: local/flyway:ci
         run: |
           docker compose config --quiet
           docker compose -f infrastructure/compose/compose.yaml -f infrastructure/compose/compose.prod.yaml config --quiet
