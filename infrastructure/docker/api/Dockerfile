@@ -16,9 +16,7 @@ COPY packages/contracts ./packages/contracts
 COPY packages/database ./packages/database
 COPY apps/api ./apps/api
 
-RUN yarn workspace @codetoscale/contracts build \
-  && yarn workspace @codetoscale/database build \
-  && yarn workspace @codetoscale/api build
+RUN yarn build:api
 
 FROM node:22.15.0-alpine AS runner
 WORKDIR /app

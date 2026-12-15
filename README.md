@@ -55,4 +55,7 @@ yarn db:codegen            # Regenerate Kysely types from migrated PostgreSQL
 | Container Integration | Local and production Compose validation, API/Web/Flyway image builds, migrations on a fresh PostgreSQL database, and HTTP smoke tests. |
 | Security Scan | High and critical dependency audit for production workspaces on PRs, pushes to `main`, and a weekly schedule. |
 
+| Publish Docker Images | Manual main-branch promotion to GHCR after Container Integration passes for the commit. |
+| Deploy VPS | Manual, digest-based deployment through the protected production environment. |
+
 Dependabot checks workspace dependencies and GitHub Actions weekly. Container checks use a disposable database on the GitHub runner.

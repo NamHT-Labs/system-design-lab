@@ -25,7 +25,7 @@ jobs:
       SDL_WEB_PORT: '18080'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -33,6 +33,7 @@ jobs:
         env:
           SDL_API_IMAGE: local/api:ci
           SDL_WEB_IMAGE: local/web:ci
+          SDL_FLYWAY_IMAGE: local/flyway:ci
         run: |
           docker compose config --quiet
           docker compose -f infrastructure/compose/compose.yaml -f infrastructure/compose/compose.prod.yaml config --quiet
