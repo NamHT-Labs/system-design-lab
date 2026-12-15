@@ -3,6 +3,8 @@
 # One shared reverse proxy routes codetoscale.dev/api/v1/* -> system_design_lab_api:4000
 # and codetoscale.dev/* -> system_design_lab_web:8080.
 services:
+  flyway:
+    image: ${SDL_FLYWAY_IMAGE:?Set immutable Flyway image digest}
   api:
     image: ${SDL_API_IMAGE:?Set immutable API image digest}
     container_name: system_design_lab_api
