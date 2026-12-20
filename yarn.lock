@@ -199,7 +199,7 @@ __metadata:
     "@fastify/rate-limit": "npm:^11.3.0"
     "@fastify/swagger": "npm:^9.4.2"
     "@fastify/swagger-ui": "npm:^6.1.5"
-    "@fastify/type-provider-typebox": "npm:^5.1.0"
+    "@fastify/type-provider-typebox": "npm:^6.3.1"
     "@sinclair/typebox": "npm:^0.34.33"
     fastify: "npm:^5.3.2"
     pino: "npm:^10.4.0"
@@ -720,12 +720,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/type-provider-typebox@npm:^5.1.0":
-  version: 5.2.0
-  resolution: "@fastify/type-provider-typebox@npm:5.2.0"
+"@fastify/type-provider-typebox@npm:^6.3.1":
+  version: 6.3.1
+  resolution: "@fastify/type-provider-typebox@npm:6.3.1"
   peerDependencies:
-    "@sinclair/typebox": ">=0.26 <=0.34"
-  checksum: 10c0/e195df44a0f92a670529e1c6dcf4e948292600bf67a50cc2b5a77eefcbe4e052af65839216cb5d5dee1307bb36a149b71bdf98408c505050f1a4ef4bb09ddc26
+    ajv-formats: ^3.0.1
+    typebox: ^1.1.14
+  checksum: 10c0/89296bd305075df2c8ea261a2f26af3e54bc7dc0e2e20215bbcfa60f5a7ca00642067e5f19c762a4d3ee0cbeb2ae9b08400f5663807d19b38a28f05669f7320c
   languageName: node
   linkType: hard
 
